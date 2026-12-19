@@ -19,12 +19,12 @@ namespace RecipeSite.Controllers
             _userManager = userManager;
         }
 
-        // Список друзей + входящие/исходящие заявки
         public async Task<IActionResult> Index()
         {
             var userId = _userManager.GetUserId(User)!;
 
             var accepted = await _context.Friendships
+                .AsNoTracking()
                 .Include(f => f.Requester)
                 .Include(f => f.Addressee)
                 .Where(f => f.Status == FriendshipStatus.Accepted &&
@@ -37,11 +37,13 @@ namespace RecipeSite.Controllers
                 .ToList();
 
             var incomingRequests = await _context.Friendships
+                .AsNoTracking()
                 .Include(f => f.Requester)
                 .Where(f => f.Status == FriendshipStatus.Pending && f.AddresseeId == userId)
                 .ToListAsync();
 
             var outgoingRequests = await _context.Friendships
+                .AsNoTracking()
                 .Include(f => f.Addressee)
                 .Where(f => f.Status == FriendshipStatus.Pending && f.RequesterId == userId)
                 .ToListAsync();
@@ -51,7 +53,6 @@ namespace RecipeSite.Controllers
             return View(friends);
         }
 
-        // Поиск по нику
         public async Task<IActionResult> Search(string? query)
         {
             var userId = _userManager.GetUserId(User)!;
@@ -60,17 +61,34 @@ namespace RecipeSite.Controllers
             List<ApplicationUser> users = new();
             if (!string.IsNullOrWhiteSpace(query))
             {
-                var pattern = "%" + query.Trim() + "%";
-                users = await _context.Users
-                    .Where(u => u.Id != userId &&
-                                ((u.FirstName != null && EF.Functions.ILike(u.FirstName, pattern)) ||
-                                 (u.UserName != null && EF.Functions.ILike(u.UserName, pattern))))
-                    .Take(30)
-                    .ToListAsync();
+                var trimmed = query.Trim();
+                if (_context.Database.IsNpgsql())
+                {
+                    var pattern = "%" + trimmed + "%";
+                    users = await _context.Users
+                        .AsNoTracking()
+                        .Where(u => u.Id != userId &&
+                                    ((u.FirstName != null && EF.Functions.ILike(u.FirstName, pattern)) ||
+                                     (u.UserName != null && EF.Functions.ILike(u.UserName, pattern))))
+                        .Take(30)
+                        .ToListAsync();
+                }
+                else
+                {
+                    var lower = trimmed.ToLowerInvariant();
+                    users = await _context.Users
+                        .AsNoTracking()
+                        .Where(u => u.Id != userId &&
+                                    ((u.FirstName != null && u.FirstName.ToLower().Contains(lower)) ||
+                                     (u.UserName != null && u.UserName.ToLower().Contains(lower))))
+                        .Take(30)
+                        .ToListAsync();
+                }
             }
 
             var relevantIds = users.Select(u => u.Id).ToList();
             var relations = await _context.Friendships
+                .AsNoTracking()
                 .Where(f => (f.RequesterId == userId && relevantIds.Contains(f.AddresseeId)) ||
                             (f.AddresseeId == userId && relevantIds.Contains(f.RequesterId)))
                 .ToListAsync();
@@ -82,22 +100,10 @@ namespace RecipeSite.Controllers
                     (f.RequesterId == userId && f.AddresseeId == otherId) ||
                     (f.AddresseeId == userId && f.RequesterId == otherId));
 
-                if (rel == null)
-                {
-                    statusByUserId[otherId] = "none";
-                }
-                else if (rel.Status == FriendshipStatus.Accepted)
-                {
-                    statusByUserId[otherId] = "friends";
-                }
-                else if (rel.RequesterId == userId)
-                {
-                    statusByUserId[otherId] = "pending_out";
-                }
-                else
-                {
-                    statusByUserId[otherId] = "pending_in";
-                }
+                if (rel == null) statusByUserId[otherId] = "none";
+                else if (rel.Status == FriendshipStatus.Accepted) statusByUserId[otherId] = "friends";
+                else if (rel.RequesterId == userId) statusByUserId[otherId] = "pending_out";
+                else statusByUserId[otherId] = "pending_in";
             }
 
             ViewBag.StatusByUserId = statusByUserId;
@@ -128,9 +134,8 @@ namespace RecipeSite.Controllers
             }
 
             if (!string.IsNullOrEmpty(returnQuery))
-            {
                 return RedirectToAction("Search", new { query = returnQuery });
-            }
+
             return RedirectToAction("Index");
         }
 
@@ -184,18 +189,14 @@ namespace RecipeSite.Controllers
             return RedirectToAction("Index");
         }
 
-        // Профиль друга + его рецепты (видны только если вы друзья)
         public async Task<IActionResult> Profile(string userId)
         {
             var myId = _userManager.GetUserId(User)!;
 
-            var profileUser = await _context.Users.FirstOrDefaultAsync(u => u.Id == userId);
-            if (profileUser == null)
-            {
-                return NotFound();
-            }
+            var profileUser = await _context.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId);
+            if (profileUser == null) return NotFound();
 
-            var areFriends = userId == myId || await _context.Friendships.AnyAsync(f =>
+            var areFriends = userId == myId || await _context.Friendships.AsNoTracking().AnyAsync(f =>
                 f.Status == FriendshipStatus.Accepted &&
                 ((f.RequesterId == myId && f.AddresseeId == userId) ||
                  (f.RequesterId == userId && f.AddresseeId == myId)));
@@ -203,12 +204,10 @@ namespace RecipeSite.Controllers
             ViewBag.AreFriends = areFriends;
             ViewBag.ProfileUser = profileUser;
 
-            if (!areFriends)
-            {
-                return View(new List<Recipe>());
-            }
+            if (!areFriends) return View(new List<Recipe>());
 
             var recipes = await _context.Recipes
+                .AsNoTracking()
                 .Where(r => r.UserId == userId)
                 .OrderByDescending(r => r.CreatedAt)
                 .ToListAsync();

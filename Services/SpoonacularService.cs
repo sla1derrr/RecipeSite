@@ -1,4 +1,3 @@
-using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace RecipeSite.Services
@@ -54,11 +53,13 @@ namespace RecipeSite.Services
         public SpoonacularService(HttpClient httpClient, IConfiguration configuration)
         {
             _httpClient = httpClient;
+            _httpClient.Timeout = TimeSpan.FromSeconds(4);
             _apiKey = configuration["RecipeApis:SpoonacularApiKey"] ?? "";
         }
 
         public async Task<List<CatalogRecipe>> GetEasyRecipesAsync(int maxReadyMinutes = 30, int number = 12)
         {
+            if (string.IsNullOrWhiteSpace(_apiKey)) return new List<CatalogRecipe>();
             try
             {
                 var url = $"{BaseUrl}/complexSearch?apiKey={_apiKey}&maxReadyTime={maxReadyMinutes}&number={number}&sort=time";
@@ -81,6 +82,7 @@ namespace RecipeSite.Services
 
         public async Task<List<CatalogRecipe>> SearchAsync(string query, int number = 12)
         {
+            if (string.IsNullOrWhiteSpace(_apiKey)) return new List<CatalogRecipe>();
             try
             {
                 var url = $"{BaseUrl}/complexSearch?apiKey={_apiKey}&query={Uri.EscapeDataString(query)}&number={number}";
@@ -103,6 +105,7 @@ namespace RecipeSite.Services
 
         public async Task<SpoonacularRecipe?> GetByIdAsync(string id)
         {
+            if (string.IsNullOrWhiteSpace(_apiKey)) return null;
             try
             {
                 var url = $"{BaseUrl}/{id}/information?apiKey={_apiKey}";

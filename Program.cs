@@ -1,9 +1,11 @@
+using System.Globalization;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Localization;
 using Microsoft.EntityFrameworkCore;
 using RecipeSite.Data;
 using RecipeSite.Models;
-using Microsoft.AspNetCore.Server.Kestrel.Core;
+using RecipeSite.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -15,15 +17,26 @@ builder.WebHost.ConfigureKestrel(serverOptions =>
 
 AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
 
-// Add services to the container.
+// Сжатие ответов (Brotli / Gzip) для максимально быстрой загрузки
+builder.Services.AddResponseCompression(options =>
+{
+    options.EnableForHttps = true;
+});
+
+// Подключение к БД: PostgreSQL (Railway / production) или SQLite (локальная разработка)
 var rawConnectionString = Environment.GetEnvironmentVariable("DATABASE_URL")
                         ?? Environment.GetEnvironmentVariable("DATABASE_PRIVATE_URL")
                         ?? builder.Configuration["DATABASE_URL"]
                         ?? builder.Configuration.GetConnectionString("DefaultConnection");
 
-string connectionString = rawConnectionString ?? "";
+string connectionString = rawConnectionString ?? "DataSource=app.db;Cache=Shared";
+bool usePostgres = !string.IsNullOrEmpty(rawConnectionString) && (
+    rawConnectionString.StartsWith("postgres://", StringComparison.OrdinalIgnoreCase) ||
+    rawConnectionString.StartsWith("postgresql://", StringComparison.OrdinalIgnoreCase) ||
+    rawConnectionString.Contains("Host=", StringComparison.OrdinalIgnoreCase));
 
-if (!string.IsNullOrEmpty(rawConnectionString) && (rawConnectionString.StartsWith("postgres://") || rawConnectionString.StartsWith("postgresql://")))
+if (usePostgres && (rawConnectionString!.StartsWith("postgres://", StringComparison.OrdinalIgnoreCase) ||
+                    rawConnectionString.StartsWith("postgresql://", StringComparison.OrdinalIgnoreCase)))
 {
     var uri = new Uri(rawConnectionString);
     var userInfo = uri.UserInfo.Split(':');
@@ -36,7 +49,12 @@ if (!string.IsNullOrEmpty(rawConnectionString) && (rawConnectionString.StartsWit
 }
 
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
-    options.UseNpgsql(connectionString));
+{
+    if (usePostgres)
+        options.UseNpgsql(connectionString);
+    else
+        options.UseSqlite(connectionString);
+});
 builder.Services.AddDatabaseDeveloperPageExceptionFilter();
 
 // Персистентные ключи шифрования cookie в БД (защита от раздувания кук при деплоях)
@@ -60,42 +78,49 @@ builder.Services.AddDefaultIdentity<ApplicationUser>(options =>
 .AddEntityFrameworkStores<ApplicationDbContext>();
 
 // Ограничиваем параметры и имя кук Identity, чтобы они не разрастались и не вызывали HTTP 431
-// Ограничиваем параметры и имя кук Identity, чтобы они не разрастались и не вызывали HTTP 431
 builder.Services.ConfigureApplicationCookie(options =>
 {
     options.Cookie.Name = ".RecipeSite.Auth";
     options.Cookie.HttpOnly = true;
-    options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+    options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
     options.Cookie.SameSite = SameSiteMode.Lax;
     options.Cookie.Path = "/";
-    options.ExpireTimeSpan = TimeSpan.FromHours(12); // Сокращаем время жизни, чтобы не копились
+    options.ExpireTimeSpan = TimeSpan.FromHours(12);
     options.SlidingExpiration = true;
 });
 
 builder.Services.AddControllersWithViews()
     .AddSessionStateTempDataProvider();
-builder.Services.AddHttpClient<RecipeSite.Services.MealDbService>();
-builder.Services.AddHttpClient<RecipeSite.Services.SpoonacularService>();
-builder.Services.AddHttpClient<RecipeSite.Services.EdamamService>();
-builder.Services.AddHttpClient<RecipeSite.Services.FactsService>();
-builder.Services.AddHttpClient<RecipeSite.Services.TextTranslationService>();
-builder.Services.AddSingleton<RecipeSite.Services.SimpleRecipeService>();
-builder.Services.AddLocalization();
 builder.Services.AddMemoryCache();
+builder.Services.AddHttpClient<MealDbService>();
+builder.Services.AddHttpClient<SpoonacularService>();
+builder.Services.AddHttpClient<EdamamService>();
+builder.Services.AddHttpClient<FactsService>();
+builder.Services.AddHttpClient<TextTranslationService>();
+builder.Services.AddSingleton<SimpleRecipeService>();
+builder.Services.AddSingleton<SiteLocalizer>();
+builder.Services.AddLocalization();
 
+// Автоматическое определение языка браузера (Accept-Language) + переключение через cookie
 builder.Services.Configure<RequestLocalizationOptions>(options =>
 {
     var supportedCultures = new[]
     {
-        new System.Globalization.CultureInfo("ru"),
-        new System.Globalization.CultureInfo("en"),
-        new System.Globalization.CultureInfo("uk"),
-        new System.Globalization.CultureInfo("pl")
+        new CultureInfo("en"),
+        new CultureInfo("ru"),
+        new CultureInfo("uk"),
+        new CultureInfo("pl")
     };
 
-    options.DefaultRequestCulture = new Microsoft.AspNetCore.Localization.RequestCulture("ru");
+    options.DefaultRequestCulture = new RequestCulture("en");
     options.SupportedCultures = supportedCultures;
     options.SupportedUICultures = supportedCultures;
+    options.RequestCultureProviders = new List<IRequestCultureProvider>
+    {
+        new QueryStringRequestCultureProvider(),
+        new CookieRequestCultureProvider(),
+        new AcceptLanguageHeaderRequestCultureProvider()
+    };
 });
 
 var app = builder.Build();
@@ -103,11 +128,12 @@ var app = builder.Build();
 // Настройка для корректной работы за прокси Railway
 app.UseForwardedHeaders(new ForwardedHeadersOptions
 {
-    ForwardedHeaders = Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedFor | 
+    ForwardedHeaders = Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedFor |
                        Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedProto
 });
 
-// Configure the HTTP request pipeline.
+app.UseResponseCompression();
+
 if (app.Environment.IsDevelopment())
 {
     app.UseMigrationsEndPoint();
@@ -148,7 +174,10 @@ app.MapRazorPages()
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-    db.Database.Migrate();
+    if (usePostgres)
+        db.Database.Migrate();
+    else
+        db.Database.EnsureCreated();
 }
 
 app.Run();

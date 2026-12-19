@@ -1,44 +1,46 @@
 ﻿@page
 @model LoginModel
-
 @{
-    ViewData["Title"] = "Вход";
+    ViewData["Title"] = L["Nav.Login"];
 }
 
-<div class="row justify-content-center mt-5">
-    <div class="col-md-5">
-        <div class="card shadow-sm border-0 rounded-4 p-4 bg-white">
+<div class="container">
+    <div class="auth-card-wrap anim-enter">
+        <div class="auth-card">
+            <div class="text-center mb-4">
+                <img src="~/images/logo.svg" alt="Foodify" class="brand-mark mx-auto mb-3" width="48" height="48" style="width:48px;height:48px;border-radius:13px;" />
+                <h1 class="h3 mb-1">@L["Auth.LoginTitle"]</h1>
+                <p class="small mb-0" style="color: var(--ink-secondary);">@L["Auth.LoginSubtitle"]</p>
+            </div>
+
             <form id="account" method="post">
-                <h2 class="text-center fw-bold mb-4" style="color: #ff6b8b;">Вход в Foodify</h2>
-                <div asp-validation-summary="ModelOnly" class="text-danger mb-3" role="alert"></div>
+                <div asp-validation-summary="ModelOnly" class="alert border-0 rounded-3 small py-2 mb-3" style="background: var(--danger-soft); color: var(--danger);" role="alert"></div>
 
                 <div class="mb-3">
-                    <label asp-for="Input.Email" class="form-label text-muted small fw-bold">Email</label>
-                    <input asp-for="Input.Email" class="form-control rounded-3 py-2" autocomplete="username" aria-required="true" placeholder="name@example.com" />
+                    <label asp-for="Input.Email" class="form-label-caps">@L["Auth.Email"]</label>
+                    <input asp-for="Input.Email" class="form-control" autocomplete="username" aria-required="true" placeholder="name@example.com" />
                     <span asp-validation-for="Input.Email" class="text-danger small"></span>
                 </div>
 
                 <div class="mb-3">
-                    <label asp-for="Input.Password" class="form-label text-muted small fw-bold">Пароль</label>
-                    <input asp-for="Input.Password" class="form-control rounded-3 py-2" autocomplete="current-password" aria-required="true" placeholder="••••••••" />
+                    <label asp-for="Input.Password" class="form-label-caps">@L["Auth.Password"]</label>
+                    <input asp-for="Input.Password" class="form-control" autocomplete="current-password" aria-required="true" placeholder="••••••••" />
                     <span asp-validation-for="Input.Password" class="text-danger small"></span>
                 </div>
 
-                <div class="checkbox mb-4">
-                    <label asp-for="Input.RememberMe" class="form-label text-muted">
-                        <input class="form-check-input" asp-for="Input.RememberMe" />
-                        @Html.DisplayNameFor(m => m.Input.RememberMe)
+                <div class="d-flex justify-content-between align-items-center mb-4">
+                    <label asp-for="Input.RememberMe" class="form-check-label d-flex align-items-center gap-2 small" style="color: var(--ink-secondary); cursor: pointer;">
+                        <input class="form-check-input m-0" asp-for="Input.RememberMe" />
+                        <span>@L["Auth.RememberMe"]</span>
                     </label>
+                    <a id="forgot-password" asp-page="./ForgotPassword" class="small fw-semibold" style="color: var(--ink-muted);">@L["Auth.ForgotPassword"]</a>
                 </div>
 
-                <button id="login-submit" type="submit" class="w-100 btn btn-lg text-white shadow-sm rounded-3 mb-3" style="background-color: #ff6b8b; border: none;">Войти</button>
+                <button id="login-submit" type="submit" class="btn-fd-primary btn-fd-lg w-100 mb-3">@L["Auth.LoginBtn"]</button>
 
-                <div class="text-center mt-3 border-top pt-3">
-                    <p class="text-muted small mb-2">Нет аккаунта?</p>
-                    <a asp-page="./Register" asp-route-returnUrl="@Model.ReturnUrl" class="btn btn-outline-secondary w-100 rounded-3 mb-3">Зарегистрироваться</a>
-                    <p class="mb-0">
-                        <a id="forgot-password" asp-page="./ForgotPassword" class="text-decoration-none text-muted small">Забыли пароль?</a>
-                    </p>
+                <div class="text-center pt-3 border-top" style="border-color: var(--border-subtle) !important;">
+                    <p class="small mb-2" style="color: var(--ink-muted);">@L["Auth.NoAccount"]</p>
+                    <a asp-page="./Register" asp-route-returnUrl="@Model.ReturnUrl" class="btn-fd-secondary w-100">@L["Auth.CreateAccountBtn"]</a>
                 </div>
             </form>
         </div>

@@ -1,86 +1,93 @@
 @model RecipeSite.Services.SpoonacularRecipe
 @{
-    ViewData["Title"] = Model.Title;
+    var displayTitle = ViewBag.DisplayTitle as string ?? Model.Title;
+    var displayInstructions = ViewBag.DisplayInstructions as string ?? Model.Instructions;
+    var ingredients = ViewBag.DisplayIngredients as List<string>
+                      ?? Model.ExtendedIngredients?.Select(i => i.Original).ToList()
+                      ?? new List<string>();
+    ViewData["Title"] = displayTitle;
 }
 
-<div class="container mt-4 mb-5">
-    <!-- Кнопка назад -->
-    <a asp-controller="RecipeBook" asp-action="Index" class="btn btn-outline-secondary mb-3 rounded-3 px-3 py-2 border-0 bg-white shadow-sm text-dark fw-bold">
-        ← Назад к каталогу
-    </a>
+<div class="container py-4 pb-5">
+    <div class="mb-3">
+        <a asp-controller="RecipeBook" asp-action="Index" class="btn-fd-secondary btn-fd-sm">
+            <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+            <span>@L["RB.BackToCatalog"]</span>
+        </a>
+    </div>
 
-    <!-- Главная карточка-обертка в стиле Foodify -->
-    <div class="card shadow border-0 rounded-4 p-4 p-md-5 bg-white">
-        <div class="row g-4 align-items-center">
-            
-            <!-- Левая колонка: картинка -->
+    <article class="fd-surface p-4 p-md-5 anim-enter">
+        <div class="row g-4 g-lg-5 align-items-start">
             <div class="col-lg-5">
                 @if (!string.IsNullOrEmpty(Model.Image))
                 {
-                    <img src="@Model.Image" alt="@Model.Title" class="img-fluid rounded-4 shadow-sm w-100" style="object-fit: cover; max-height: 350px;" />
+                    <img src="@Model.Image" alt="@displayTitle" class="recipe-detail-hero-img" decoding="async" />
                 }
                 else
                 {
-                    <div class="d-flex align-items-center justify-content-center bg-light rounded-4 text-muted fs-1 shadow-sm" style="height: 250px;">🍽️</div>
+                    <div class="dish-cover-art recipe-detail-hero-img">
+                        <svg class="icon" style="width:48px;height:48px;" viewBox="0 0 24 24"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>
+                    </div>
                 }
-            </div>
-
-            <!-- Правая колонка: название, теги и ингредиенты -->
-            <div class="col-lg-7">
-                <h2 class="fw-bold mb-3 text-dark">@Model.Title</h2>
-                
-                <div class="d-flex flex-wrap gap-2 mb-4">
-                    @if (Model.ReadyInMinutes.HasValue)
-                    {
-                        <span class="badge rounded-pill bg-light text-secondary border px-3 py-2">⏱ @Model.ReadyInMinutes мин</span>
-                    }
-                    @if (Model.Servings.HasValue)
-                    {
-                        <span class="badge rounded-pill bg-light text-dark border px-3 py-2">🍽 @Model.Servings порций</span>
-                    }
-                </div>
-
-                <h5 class="fw-bold text-dark mb-3">Ингредиенты</h5>
-                <ul class="list-group list-group-flush mb-4 border rounded-3 overflow-hidden" style="max-height: 250px; overflow-y: auto;">
-                    @if (Model.ExtendedIngredients != null)
-                    {
-                        @foreach (var ing in Model.ExtendedIngredients)
-                        {
-                            <li class="list-group-item bg-transparent px-3 py-2 text-secondary border-bottom">@ing.Original</li>
-                        }
-                    }
-                </ul>
 
                 @if (!string.IsNullOrEmpty(Model.SourceUrl))
                 {
-                    <a href="@Model.SourceUrl" target="_blank" class="btn btn-lg rounded-3 text-white shadow-sm fw-bold w-100 py-3" style="background-color: #ff6b8b; border: none;">
-                        🔗 Оригинальный рецепт
-                    </a>
+                    <div class="d-grid mt-3">
+                        <a href="@Model.SourceUrl" target="_blank" rel="noopener noreferrer" class="btn-fd-primary w-100">
+                            <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                            <span>@L["RB.OriginalRecipe"]</span>
+                        </a>
+                    </div>
                 }
+            </div>
+
+            <div class="col-lg-7">
+                <div class="d-flex flex-wrap gap-2 mb-3">
+                    @if (Model.ReadyInMinutes.HasValue)
+                    {
+                        <span class="fd-pill-badge fd-pill-badge--neutral">@Model.ReadyInMinutes @L["RB.MinutesShort"]</span>
+                    }
+                    @if (Model.Servings.HasValue)
+                    {
+                        <span class="fd-pill-badge fd-pill-badge--sage">@Model.Servings @L["RB.ServingsLabel"]</span>
+                    }
+                </div>
+
+                <h1 class="fd-page-title mb-4">@displayTitle</h1>
+
+                <div class="d-flex flex-wrap align-items-baseline justify-content-between gap-2 mb-2">
+                    <h2 class="h5 fw-bold mb-0" style="font-family: var(--font-sans);">@L["RB.Ingredients"]</h2>
+                    <span class="small" style="color: var(--ink-muted);">@L["RB.IngredientsHint"]</span>
+                </div>
+
+                <ul class="ingredient-check-list">
+                    @foreach (var ing in ingredients)
+                    {
+                        <li class="ingredient-check-item" role="checkbox" aria-checked="false" tabindex="0">
+                            <span class="d-flex align-items-center gap-2">
+                                <span class="ing-check-box">
+                                    <svg class="icon icon-sm" style="width:12px;height:12px;" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+                                </span>
+                                <span class="ing-name fw-semibold">@ing</span>
+                            </span>
+                        </li>
+                    }
+                </ul>
             </div>
         </div>
 
-        <hr class="my-4 text-muted opacity-25" />
+        <hr class="my-4 my-md-5" style="border-color: var(--border-subtle);" />
 
-        <h5 class="fw-bold text-dark mb-3">Способ приготовления</h5>
-        <div class="p-3 rounded-3 bg-light border-0">
-            @if (!string.IsNullOrEmpty(Model.Instructions))
+        <h2 class="h5 fw-bold mb-3" style="font-family: var(--font-sans);">@L["RB.Instructions"]</h2>
+        <div class="recipe-steps-box">
+            @if (!string.IsNullOrWhiteSpace(displayInstructions))
             {
-                <div class="text-secondary mb-0" style="white-space: pre-line; line-height: 1.6;">@Html.Raw(Model.Instructions)</div>
+                @Html.Raw(displayInstructions)
             }
             else
             {
-                <p class="text-muted mb-0">Инструкция недоступна — смотри оригинальный рецепт по ссылке выше.</p>
+                <span style="color: var(--ink-secondary);">@L["RB.NoInstructions"]</span>
             }
         </div>
-    </div>
+    </article>
 </div>
-
-<style>
-    /* Плавный эффект при наведении на брендированную кнопку */
-    a[target="_blank"]:hover {
-        background-color: #ff5277 !important;
-        transform: translateY(-2px);
-        box-shadow: 0 .5rem 1rem rgba(0,0,0,.15) !important;
-    }
-</style>

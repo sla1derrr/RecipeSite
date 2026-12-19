@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using RecipeSite.Models;
+using RecipeSite.Services;
 
 namespace RecipeSite.Areas.Identity.Pages.Account.Manage
 {
@@ -14,11 +15,13 @@ namespace RecipeSite.Areas.Identity.Pages.Account.Manage
     {
         private readonly UserManager<ApplicationUser> _userManager;
         private readonly SignInManager<ApplicationUser> _signInManager;
+        private readonly SiteLocalizer _localizer;
 
-        public EmailModel(UserManager<ApplicationUser> userManager, SignInManager<ApplicationUser> signInManager)
+        public EmailModel(UserManager<ApplicationUser> userManager, SignInManager<ApplicationUser> signInManager, SiteLocalizer localizer)
         {
             _userManager = userManager;
             _signInManager = signInManager;
+            _localizer = localizer;
         }
 
         [TempData]
@@ -98,7 +101,7 @@ namespace RecipeSite.Areas.Identity.Pages.Account.Manage
             await UpdateClaimAsync(user, ClaimTypes.DateOfBirth, Input.DateOfBirth?.ToString("yyyy-MM-dd"));
 
             await _signInManager.RefreshSignInAsync(user);
-            StatusMessage = "Ваши личные данные успешно сохранены.";
+            StatusMessage = _localizer["Manage.PersonalUpdated"];
             return RedirectToPage();
         }
 

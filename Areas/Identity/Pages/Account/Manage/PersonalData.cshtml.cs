@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.Extensions.Logging;
 using RecipeSite.Models;
+using RecipeSite.Services;
 
 namespace RecipeSite.Areas.Identity.Pages.Account.Manage
 {
@@ -13,15 +14,18 @@ namespace RecipeSite.Areas.Identity.Pages.Account.Manage
         private readonly UserManager<ApplicationUser> _userManager;
         private readonly SignInManager<ApplicationUser> _signInManager;
         private readonly ILogger<PersonalDataModel> _logger;
+        private readonly SiteLocalizer _localizer;
 
         public PersonalDataModel(
             UserManager<ApplicationUser> userManager,
             SignInManager<ApplicationUser> signInManager,
-            ILogger<PersonalDataModel> logger)
+            ILogger<PersonalDataModel> logger,
+            SiteLocalizer localizer)
         {
             _userManager = userManager;
             _signInManager = signInManager;
             _logger = logger;
+            _localizer = localizer;
         }
 
         [BindProperty]
@@ -60,7 +64,7 @@ namespace RecipeSite.Areas.Identity.Pages.Account.Manage
 
             if (!await _userManager.CheckPasswordAsync(user, Input.Password))
             {
-                ModelState.AddModelError(string.Empty, "Неверный пароль.");
+                ModelState.AddModelError(string.Empty, _localizer["Manage.WrongPassword"]);
                 return Page();
             }
 

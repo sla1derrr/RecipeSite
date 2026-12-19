@@ -1,307 +1,226 @@
 @model List<RecipeSite.Services.CatalogRecipe>
 @{
-    ViewData["Title"] = "Книга рецептов";
+    ViewData["Title"] = L["RB.Title"];
     var categories = ViewBag.Categories as List<string> ?? new List<string>();
+    var simpleCount = ViewBag.SimpleCount as int? ?? 0;
     var selectedCategory = ViewBag.SelectedCategory as string;
     var searchQuery = ViewBag.SearchQuery as string;
     var ingredientQuery = ViewBag.IngredientQuery as string;
-
-    var categoryIcons = new Dictionary<string, string>
-    {
-        { "Простые домашние", "🏠" },
-        { "Beef", "🥩" },
-        { "Breakfast", "🍳" },
-        { "Chicken", "🍗" },
-        { "Dessert", "🍰" },
-        { "Goat", "🐐" },
-        { "Lamb", "🍖" },
-        { "Miscellaneous", "🍽️" },
-        { "Pasta", "🍝" },
-        { "Pork", "🥓" },
-        { "Seafood", "🦐" },
-        { "Side", "🥗" },
-        { "Starter", "🥟" },
-        { "Vegan", "🌱" },
-        { "Vegetarian", "🥦" }
-    };
-
-    string IconFor(string name) => categoryIcons.TryGetValue(name, out var ic) ? ic : "🍴";
+    var localSubCategories = ViewBag.LocalSubCategories as List<string> ?? new List<string>();
+    var recipes = Model ?? new List<RecipeSite.Services.CatalogRecipe>();
+    var subCounts = recipes
+        .Where(r => !string.IsNullOrEmpty(r.SubCategory))
+        .GroupBy(r => r.SubCategory!)
+        .ToDictionary(g => g.Key, g => g.Count());
 }
 
-<div class="container mt-4 mb-5 recipebook-page">
-    <div class="recipebook-hero rounded-4 p-4 p-md-5 mb-4 text-white">
-        <h3 class="fw-bold mb-1">Книга рецептов 🌍</h3>
-        <p class="mb-0 opacity-75">Тысячи блюд со всего мира — от простых ужинов до праздничных рецептов</p>
+<div class="container pb-5">
+    <div class="fd-page-header anim-enter">
+        <div class="eyebrow mb-2">@L["RB.HeroEyebrow"]</div>
+        <h1 class="fd-page-title">@L["RB.HeroTitle"]</h1>
+        <p class="fd-page-subtitle">@L["RB.HeroSubtitle"]</p>
     </div>
 
     <div class="row g-4">
-        <!-- Левая колонка: поиск и категории -->
-        <div class="col-lg-3">
-            <div class="rb-panel p-3 mb-3">
-                <form asp-controller="RecipeBook" asp-action="Index" method="get">
-                    <label class="form-label text-muted small fw-bold text-uppercase">Поиск</label>
-                    <div class="rb-search-wrap">
-                        <i class="rb-search-icon">🔍</i>
-                        <input type="text" name="search" class="form-control rb-search-input" placeholder="Найти блюдо..." value="@searchQuery" />
-                    </div>
-                </form>
-            </div>
+        <!-- Sidebar: search + categories -->
+        <aside class="col-lg-3">
+            <div class="sticky-lg-top" style="top: 86px;">
+                <div class="rb-sidebar-card mb-3">
+                    <form asp-controller="RecipeBook" asp-action="Index" method="get">
+                        <label class="form-label-caps" for="rbSearchInput">@L["RB.SearchLabel"]</label>
+                        <div class="rb-input-group">
+                            <span class="rb-input-icon">
+                                <svg class="icon icon-sm" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                            </span>
+                            <input id="rbSearchInput" type="text" name="search" class="form-control"
+                                   placeholder="@L["RB.SearchPlaceholder"]" value="@searchQuery" />
+                        </div>
+                    </form>
+                </div>
 
-            <div class="rb-panel p-3 mb-3">
-                <form asp-controller="RecipeBook" asp-action="Index" method="get">
-                    <label class="form-label text-muted small fw-bold text-uppercase">Поиск по продукту</label>
-                    <div class="rb-search-wrap">
-                        <i class="rb-search-icon">🥕</i>
-                        <input type="text" name="ingredient" class="form-control rb-search-input" placeholder="Например: помидоры, картошка..." value="@ingredientQuery" />
-                    </div>
-                    <div class="form-text mt-1" style="font-size: 0.78rem;">Покажет блюда, в состав которых входит этот продукт</div>
-                </form>
-            </div>
+                <div class="rb-sidebar-card mb-3">
+                    <form asp-controller="RecipeBook" asp-action="Index" method="get">
+                        <label class="form-label-caps" for="rbIngredientInput">@L["RB.IngredientLabel"]</label>
+                        <div class="rb-input-group">
+                            <span class="rb-input-icon">
+                                <svg class="icon icon-sm" viewBox="0 0 24 24"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+                            </span>
+                            <input id="rbIngredientInput" type="text" name="ingredient" class="form-control"
+                                   placeholder="@L["RB.IngredientPlaceholder"]" value="@ingredientQuery" />
+                        </div>
+                        <div class="mt-2" style="font-size: 0.77rem; color: var(--ink-muted);">@L["RB.IngredientHint"]</div>
+                    </form>
+                </div>
 
-            <div class="rb-panel p-3">
-                <label class="form-label text-muted small fw-bold text-uppercase mb-2">Категории</label>
-                <div class="rb-category-list">
-                    @{
-                        var isHomeActive = (selectedCategory == "Простые домашние" && string.IsNullOrEmpty(searchQuery));
-                    }
-                    <a class="rb-category-chip @(isHomeActive ? "active" : "")"
-                       asp-controller="RecipeBook" asp-action="Index" asp-route-category="Простые домашние">
-                        <span class="rb-chip-icon">🏠</span>
-                        <span>Простые домашние</span>
-                    </a>
-
-                    @foreach (var cat in categories)
-                    {
-                        var isCatActive = (cat == selectedCategory && string.IsNullOrEmpty(searchQuery));
-                        <a class="rb-category-chip @(isCatActive ? "active" : "")"
-                           asp-controller="RecipeBook" asp-action="Index" asp-route-category="@cat">
-                            <span class="rb-chip-icon">@IconFor(cat)</span>
-                            <span>@cat</span>
+                <div class="rb-sidebar-card">
+                    <div class="form-label-caps mb-2">@L["RB.CategoriesLabel"]</div>
+                    <div class="rb-cat-scroll">
+                        @{
+                            var isHomeActive = (selectedCategory == "Простые домашние" && string.IsNullOrEmpty(searchQuery) && string.IsNullOrEmpty(ingredientQuery));
+                        }
+                        <a class="rb-cat-item @(isHomeActive ? "is-active" : "")"
+                           asp-controller="RecipeBook" asp-action="Index" asp-route-category="Простые домашние">
+                            <span>@L["RB.SimpleHomemade"]</span>
+                            @if (simpleCount > 0)
+                            {
+                                <span class="rb-cat-count">@simpleCount</span>
+                            }
                         </a>
-                    }
+
+                        @foreach (var cat in categories)
+                        {
+                            var isCatActive = (cat == selectedCategory && string.IsNullOrEmpty(searchQuery) && string.IsNullOrEmpty(ingredientQuery));
+                            <a class="rb-cat-item @(isCatActive ? "is-active" : "")"
+                               asp-controller="RecipeBook" asp-action="Index" asp-route-category="@cat">
+                                <span>@L.Category(cat)</span>
+                            </a>
+                        }
+                    </div>
                 </div>
             </div>
-        </div>
+        </aside>
 
-        <!-- Правая колонка: список блюд -->
+        <!-- Main catalog grid -->
         <div class="col-lg-9">
-            @if (!string.IsNullOrEmpty(ingredientQuery))
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3 pb-2 border-bottom" style="border-color: var(--border-subtle) !important;">
+                <div class="d-flex align-items-center flex-wrap gap-2">
+                    @if (!string.IsNullOrEmpty(ingredientQuery))
+                    {
+                        <span class="small" style="color: var(--ink-secondary);">
+                            @L["RB.ShowingIngredient"]: <strong style="color: var(--ink-primary);">«@ingredientQuery»</strong>
+                        </span>
+                        <a asp-controller="RecipeBook" asp-action="Index" class="fd-pill-badge fd-pill-badge--neutral">@L["RB.ResetFilter"]</a>
+                    }
+                    else if (!string.IsNullOrEmpty(searchQuery))
+                    {
+                        <span class="small" style="color: var(--ink-secondary);">
+                            @L["RB.ShowingSearch"]: <strong style="color: var(--ink-primary);">«@searchQuery»</strong>
+                        </span>
+                        <a asp-controller="RecipeBook" asp-action="Index" class="fd-pill-badge fd-pill-badge--neutral">@L["RB.ResetFilter"]</a>
+                    }
+                    else if (!string.IsNullOrEmpty(selectedCategory))
+                    {
+                        <span class="small" style="color: var(--ink-secondary);">
+                            @L["RB.ShowingCategory"]: <strong style="color: var(--ink-primary);">@L.Category(selectedCategory)</strong>
+                        </span>
+                    }
+                </div>
+
+                <span class="small fw-semibold" id="rbFoundCount" style="color: var(--ink-muted);">
+                    @L.Format("RB.FoundCount", recipes.Count)
+                </span>
+            </div>
+
+            <!-- Instant Subcategory Filter Pills for Simple Homemade (160 dishes) -->
+            @if (localSubCategories.Any())
             {
-                <p class="text-muted mb-3 d-flex align-items-center gap-2">
-                    <span class="fs-5">🥕</span>
-                    <span>Блюда с ингредиентом «<strong>@ingredientQuery</strong>»</span>
-                </p>
-            }
-            else if (!string.IsNullOrEmpty(searchQuery))
-            {
-                <p class="text-muted mb-3">Результаты поиска по запросу «<strong>@searchQuery</strong>»</p>
-            }
-            else if (!string.IsNullOrEmpty(selectedCategory))
-            {
-                <p class="text-muted mb-3 d-flex align-items-center gap-2">
-                    <span class="fs-5">@IconFor(selectedCategory)</span>
-                    <span>Категория: <strong>@selectedCategory</strong></span>
-                </p>
+                <div class="cat-strip mb-4" id="localSubFilter">
+                    <button type="button" class="cat-pill is-active js-sub-filter" data-sub="all">
+                        <span>@L["RB.AllSubCategories"]</span>
+                        <span class="cat-pill-count">@recipes.Count</span>
+                    </button>
+                    @foreach (var sub in localSubCategories)
+                    {
+                        var cnt = subCounts.TryGetValue(sub, out var sc) ? sc : 0;
+                        <button type="button" class="cat-pill js-sub-filter" data-sub="@sub">
+                            <span>@L.Category(sub)</span>
+                            <span class="cat-pill-count">@cnt</span>
+                        </button>
+                    }
+                </div>
             }
 
-            <div class="row g-4">
-                @if (Model == null || !Model.Any())
-                {
-                    <div class="col-12 text-center py-5">
-                        <div class="fs-1 mb-2">🔍</div>
-                        <p class="text-muted fs-5 mb-0">Ничего не найдено</p>
-                        <p class="text-muted small">Попробуй другой запрос или категорию</p>
+            @if (!recipes.Any())
+            {
+                <div class="fd-surface p-5 text-center my-4">
+                    <div class="feature-icon-box mx-auto mb-3">
+                        <svg class="icon icon-lg" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
                     </div>
-                }
-                @foreach (var recipe in Model!)
-                {
-                    <div class="col-md-4">
-                        <a asp-controller="RecipeBook" asp-action="Details" asp-route-id="@recipe.Id" class="text-decoration-none text-dark h-100 d-block">
-                            <div class="rb-card h-100">
-                                <div class="rb-card-media">
+                    <h3 class="h5 fw-bold mb-1">@L["RB.EmptyTitle"]</h3>
+                    <p class="small mb-3" style="color: var(--ink-secondary);">@L["RB.EmptyHint"]</p>
+                    <a asp-controller="RecipeBook" asp-action="Index" class="btn-fd-secondary btn-fd-sm">@L["RB.ResetFilter"]</a>
+                </div>
+            }
+            else
+            {
+                <div class="row g-4" id="rbGrid">
+                    @{ int idx = 0; }
+                    @foreach (var recipe in recipes)
+                    {
+                        var toneClass = (idx % 3) switch { 1 => "dish-cover-art--sage", 2 => "dish-cover-art--gold", _ => "" };
+                        var badgeLabel = !string.IsNullOrEmpty(recipe.SubCategory)
+                            ? L.Category(recipe.SubCategory)
+                            : L.Category(recipe.Category);
+                        idx++;
+
+                        <div class="col-sm-6 col-md-4 rb-grid-item" data-sub="@(recipe.SubCategory ?? "")">
+                            <a asp-controller="RecipeBook" asp-action="Details" asp-route-id="@recipe.Id" class="recipe-editorial-card text-decoration-none">
+                                <div class="recipe-card-thumb">
                                     @if (!string.IsNullOrEmpty(recipe.ImageUrl))
                                     {
-                                        <img src="@recipe.ImageUrl" alt="@recipe.Title" loading="lazy" />
+                                        <img src="@recipe.ImageUrl" alt="@recipe.Title" loading="lazy" decoding="async" />
                                     }
                                     else
                                     {
-                                        <div class="rb-card-placeholder">🍽️</div>
+                                        <div class="dish-cover-art @toneClass">
+                                            <svg class="icon" style="width:36px;height:36px;opacity:.7;" viewBox="0 0 24 24"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>
+                                        </div>
                                     }
-                                    <div class="rb-card-gradient"></div>
-                                    @if (!string.IsNullOrEmpty(recipe.Category))
+
+                                    @if (!string.IsNullOrEmpty(badgeLabel))
                                     {
-                                        <span class="rb-card-badge">@IconFor(recipe.Category) @recipe.Category</span>
+                                        <span class="recipe-card-badge">@badgeLabel</span>
                                     }
-                                    <h6 class="rb-card-title">@recipe.Title</h6>
                                 </div>
-                            </div>
-                        </a>
-                    </div>
-                }
-            </div>
+
+                                <div class="recipe-card-body">
+                                    <h3 class="recipe-card-title">@recipe.Title</h3>
+                                    @if (!string.IsNullOrEmpty(recipe.TimeEstimate))
+                                    {
+                                        <div class="d-inline-flex align-items-center gap-1 mt-2 small fw-semibold" style="color: var(--ink-muted);">
+                                            <svg class="icon icon-sm" style="width:13px;height:13px;" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                                            <span>@L.TimeEstimate(recipe.TimeEstimate)</span>
+                                        </div>
+                                    }
+                                </div>
+                            </a>
+                        </div>
+                    }
+                </div>
+            }
         </div>
     </div>
 </div>
 
-<style>
-    .recipebook-hero {
-        background: linear-gradient(135deg, #ff6b8b 0%, #ff9966 100%);
-        box-shadow: 0 10px 30px rgba(255, 107, 139, 0.3);
-    }
+@if (localSubCategories.Any())
+{
+    @section Scripts {
+        <script>
+            (function () {
+                var buttons = document.querySelectorAll('.js-sub-filter');
+                var items = document.querySelectorAll('.rb-grid-item');
+                var countEl = document.getElementById('rbFoundCount');
+                var countPattern = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(L["RB.FoundCount"]));
 
-    .rb-panel {
-        background: rgba(255, 255, 255, 0.9);
-        border-radius: 18px;
-        border: 1px solid rgba(0,0,0,0.05);
-        box-shadow: 0 4px 16px rgba(0,0,0,0.04);
-    }
+                buttons.forEach(function (btn) {
+                    btn.addEventListener('click', function () {
+                        var sub = btn.getAttribute('data-sub');
+                        buttons.forEach(function (b) { b.classList.remove('is-active'); });
+                        btn.classList.add('is-active');
 
-    .rb-search-wrap {
-        position: relative;
-    }
+                        var visible = 0;
+                        items.forEach(function (el) {
+                            var match = sub === 'all' || el.getAttribute('data-sub') === sub;
+                            el.classList.toggle('d-none', !match);
+                            if (match) visible++;
+                        });
 
-    .rb-search-icon {
-        position: absolute;
-        left: 14px;
-        top: 50%;
-        transform: translateY(-50%);
-        font-style: normal;
-        opacity: 0.5;
-        font-size: 0.9rem;
+                        if (countEl) {
+                            countEl.textContent = countPattern.replace('{0}', visible);
+                        }
+                    });
+                });
+            })();
+        </script>
     }
-
-    .rb-search-input {
-        border-radius: 12px;
-        padding: 10px 14px 10px 38px;
-        border: 1px solid #eee;
-        background: #fafafa;
-    }
-
-    .rb-search-input:focus {
-        background: white;
-        border-color: #ff9ab0;
-        box-shadow: 0 0 0 0.2rem rgba(255, 107, 139, 0.15);
-    }
-
-    .rb-category-list {
-        display: flex;
-        flex-direction: column;
-        gap: 4px;
-        max-height: 480px;
-        overflow-y: auto;
-        padding-right: 2px;
-    }
-
-    .rb-category-list::-webkit-scrollbar {
-        width: 6px;
-    }
-
-    .rb-category-list::-webkit-scrollbar-thumb {
-        background: #ffd2dd;
-        border-radius: 10px;
-    }
-
-    .rb-category-chip {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        padding: 9px 12px;
-        border-radius: 12px;
-        color: #444;
-        font-weight: 600;
-        font-size: 0.92rem;
-        text-decoration: none;
-        transition: background 0.15s ease, color 0.15s ease, transform 0.15s ease;
-    }
-
-    .rb-chip-icon {
-        font-size: 1.05rem;
-        line-height: 1;
-        flex-shrink: 0;
-    }
-
-    .rb-category-chip:hover {
-        background: #fff0f4;
-        color: #ff5e8f;
-        transform: translateX(3px);
-    }
-
-    .rb-category-chip.active {
-        background: linear-gradient(90deg, #ff6b8b, #ff9966);
-        color: white;
-        box-shadow: 0 4px 12px rgba(255, 107, 139, 0.35);
-    }
-
-    .rb-card {
-        position: relative;
-        border-radius: 18px;
-        overflow: hidden;
-        box-shadow: 0 4px 14px rgba(0,0,0,0.07);
-        transition: transform 0.2s ease, box-shadow 0.2s ease;
-        background: white;
-    }
-
-    .rb-card:hover {
-        transform: translateY(-6px);
-        box-shadow: 0 16px 30px rgba(0,0,0,0.15);
-    }
-
-    .rb-card-media {
-        position: relative;
-        height: 220px;
-        overflow: hidden;
-    }
-
-    .rb-card-media img {
-        width: 100%;
-        height: 100%;
-        object-fit: cover;
-        transition: transform 0.35s ease;
-    }
-
-    .rb-card:hover .rb-card-media img {
-        transform: scale(1.08);
-    }
-
-    .rb-card-placeholder {
-        width: 100%;
-        height: 100%;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 3rem;
-        background: linear-gradient(135deg, #ffe9d6, #ffd6e8);
-    }
-
-    .rb-card-gradient {
-        position: absolute;
-        inset: 0;
-        background: linear-gradient(180deg, rgba(0,0,0,0) 40%, rgba(0,0,0,0.75) 100%);
-    }
-
-    .rb-card-badge {
-        position: absolute;
-        top: 12px;
-        left: 12px;
-        background: rgba(255,255,255,0.92);
-        color: #ff5e8f;
-        font-weight: 700;
-        font-size: 0.72rem;
-        padding: 5px 10px;
-        border-radius: 20px;
-        box-shadow: 0 2px 8px rgba(0,0,0,0.12);
-    }
-
-    .rb-card-title {
-        position: absolute;
-        left: 14px;
-        right: 14px;
-        bottom: 12px;
-        color: white;
-        font-weight: 700;
-        font-size: 1rem;
-        margin: 0;
-        text-shadow: 0 2px 6px rgba(0,0,0,0.4);
-        line-height: 1.25;
-    }
-</style>
+}

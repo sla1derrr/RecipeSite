@@ -18,36 +18,52 @@ namespace RecipeSite.Controllers
         private readonly ApplicationDbContext _context;
         private readonly UserManager<ApplicationUser> _userManager;
         private readonly MealDbService _mealDb;
+        private readonly SimpleRecipeService _simpleRecipes;
         private readonly TextTranslationService _translator;
+        private readonly SiteLocalizer _localizer;
 
         public ShoppingListController(
             ApplicationDbContext context,
             UserManager<ApplicationUser> userManager,
             MealDbService mealDb,
-            TextTranslationService translator)
+            SimpleRecipeService simpleRecipes,
+            TextTranslationService translator,
+            SiteLocalizer localizer)
         {
             _context = context;
             _userManager = userManager;
             _mealDb = mealDb;
+            _simpleRecipes = simpleRecipes;
             _translator = translator;
+            _localizer = localizer;
         }
 
         public async Task<IActionResult> Index(string? query)
         {
             var userId = _userManager.GetUserId(User);
             var lists = await _context.ShoppingLists
+                .AsNoTracking()
                 .Include(l => l.Items.OrderBy(i => i.Id))
                 .Where(l => l.UserId == userId)
                 .OrderByDescending(l => l.CreatedAt)
                 .ToListAsync();
 
-            await NormalizeToRussianAsync(lists);
-
             query = query?.Trim();
             ViewBag.Query = query;
             if (!string.IsNullOrWhiteSpace(query))
             {
-                ViewBag.Results = await SearchMealsAsync(query);
+                var found = await SearchMealsAsync(query);
+                var lang = _localizer.Lang;
+                if (lang != "en" && found.Count > 0)
+                {
+                    var titles = await _translator.TranslateBatchAsync(
+                        found.Select(m => m.Title).ToList(), "en", lang);
+                    var displayTitles = new Dictionary<string, string>();
+                    for (int i = 0; i < found.Count && i < titles.Count; i++)
+                        displayTitles[found[i].Id] = titles[i];
+                    ViewBag.ResultTitles = displayTitles;
+                }
+                ViewBag.Results = found;
             }
 
             return View(lists);
@@ -60,33 +76,77 @@ namespace RecipeSite.Controllers
             if (string.IsNullOrWhiteSpace(mealId)) return RedirectToAction(nameof(Index));
             if (await ListLimitReached(userId)) return RedirectToAction(nameof(Index));
 
-            MealDbMeal? meal = null;
-            try { meal = await _mealDb.GetMealByIdAsync(mealId); }
-            catch (Exception) { /* внешний сервис недоступен */ }
-
+            MealDbMeal? meal = await _mealDb.GetMealByIdAsync(mealId);
             if (meal == null)
             {
-                TempData["Msg"] = "Не удалось получить блюдо из каталога. Попробуйте ещё раз.";
+                TempData["Msg"] = _localizer["SL.ErrorFetchMeal"];
                 return RedirectToAction(nameof(Index));
             }
 
-            // Всё храним по-русски: страницу на en / pl / uk переводит виджет Google Translate
+            var lang = _localizer.Lang;
             var ingredients = meal.GetIngredients().Take(MaxItemsPerList).ToList();
-            var titleTask = _translator.ToRussianAsync(meal.Title);
-            var namesTask = Task.WhenAll(ingredients.Select(i => _translator.IngredientToRussianAsync(i.Ingredient)));
-            var amountsTask = Task.WhenAll(ingredients.Select(i => _translator.ToRussianAsync(i.Measure)));
-            await Task.WhenAll(titleTask, namesTask, amountsTask);
 
-            var list = new ShoppingList { UserId = userId, DishName = Clip(await titleTask, 100) };
-            var names = await namesTask;
-            var amounts = await amountsTask;
+            var batch = new List<string> { meal.Title };
+            foreach (var (ing, meas) in ingredients)
+            {
+                batch.Add(ing);
+                batch.Add(meas);
+            }
+
+            var translated = lang == "en"
+                ? batch
+                : await _translator.TranslateBatchAsync(batch, "en", lang);
+
+            var list = new ShoppingList { UserId = userId, DishName = Clip(translated[0], 100) };
             for (int i = 0; i < ingredients.Count; i++)
             {
+                var name = translated[1 + i * 2];
+                var amount = translated[2 + i * 2];
                 list.Items.Add(new ShoppingItem
                 {
-                    Name = Clip(names[i], 100),
-                    Amount = string.IsNullOrWhiteSpace(amounts[i]) ? null : Clip(amounts[i], 50)
+                    Name = Clip(name, 100),
+                    Amount = string.IsNullOrWhiteSpace(amount) ? null : Clip(amount, 50)
                 });
+            }
+
+            _context.ShoppingLists.Add(list);
+            await _context.SaveChangesAsync();
+            return RedirectToAction(nameof(Index));
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> CreateFromLocal(string? localId)
+        {
+            var userId = _userManager.GetUserId(User)!;
+            if (string.IsNullOrWhiteSpace(localId)) return RedirectToAction(nameof(Index));
+            if (await ListLimitReached(userId)) return RedirectToAction(nameof(Index));
+
+            var recipe = _simpleRecipes.GetById(localId);
+            if (recipe == null)
+            {
+                TempData["Msg"] = _localizer["SL.ErrorFetchMeal"];
+                return RedirectToAction(nameof(Index));
+            }
+
+            var rawItems = recipe.Ingredients
+                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(s => s.TrimEnd('.'))
+                .Where(s => !string.IsNullOrWhiteSpace(s))
+                .Take(MaxItemsPerList)
+                .ToList();
+
+            var lang = _localizer.Lang;
+            var batch = new List<string> { recipe.Title };
+            batch.AddRange(rawItems);
+
+            var translated = lang == "ru"
+                ? batch
+                : await _translator.TranslateBatchAsync(batch, "ru", lang);
+
+            var list = new ShoppingList { UserId = userId, DishName = Clip(translated[0], 100) };
+            for (int i = 1; i < translated.Count; i++)
+            {
+                list.Items.Add(new ShoppingItem { Name = Clip(translated[i], 100) });
             }
 
             _context.ShoppingLists.Add(list);
@@ -102,7 +162,6 @@ namespace RecipeSite.Controllers
             if (string.IsNullOrWhiteSpace(dishName)) return RedirectToAction(nameof(Index));
             if (await ListLimitReached(userId)) return RedirectToAction(nameof(Index));
 
-            dishName = await _translator.ToRussianAsync(dishName);
             _context.ShoppingLists.Add(new ShoppingList { UserId = userId, DishName = Clip(dishName, 100) });
             await _context.SaveChangesAsync();
             return RedirectToAction(nameof(Index));
@@ -120,8 +179,7 @@ namespace RecipeSite.Controllers
             name = name?.Trim();
             if (!string.IsNullOrWhiteSpace(name) && list.Items.Count < MaxItemsPerList)
             {
-                name = await _translator.IngredientToRussianAsync(name);
-                amount = string.IsNullOrWhiteSpace(amount) ? null : await _translator.ToRussianAsync(amount.Trim());
+                amount = string.IsNullOrWhiteSpace(amount) ? null : amount.Trim();
                 list.Items.Add(new ShoppingItem
                 {
                     Name = Clip(name, 100),
@@ -168,13 +226,11 @@ namespace RecipeSite.Controllers
             var list = await _context.ShoppingLists.FirstOrDefaultAsync(l => l.Id == id && l.UserId == userId);
             if (list != null)
             {
-                _context.ShoppingLists.Remove(list); // продукты удалятся каскадом
+                _context.ShoppingLists.Remove(list);
                 await _context.SaveChangesAsync();
             }
             return RedirectToAction(nameof(Index));
         }
-
-        // ---------- вспомогательные методы ----------
 
         private async Task<List<MealDbMeal>> SearchMealsAsync(string query)
         {
@@ -182,68 +238,20 @@ namespace RecipeSite.Controllers
             var english = IngredientTranslator.ToEnglish(query);
             if (!english.Equals(query, StringComparison.OrdinalIgnoreCase)) terms.Add(english);
 
-            var found = new List<MealDbMeal>();
-            foreach (var term in terms)
-            {
-                try { found.AddRange(await _mealDb.SearchMealsAsync(term)); }
-                catch (Exception) { /* внешний сервис недоступен */ }
-            }
+            var tasks = terms.Select(t => _mealDb.SearchMealsAsync(t)).ToList();
+            var responses = await Task.WhenAll(tasks);
 
-            return found.GroupBy(m => m.Id).Select(g => g.First()).Take(12).ToList();
-        }
-
-        /// <summary>
-        /// Старые записи (и всё, что осталось на английском) один раз переводим на русский
-        /// и сохраняем, чтобы виджет Google Translate мог перевести их на выбранный язык сайта.
-        /// </summary>
-        private async Task NormalizeToRussianAsync(List<ShoppingList> lists)
-        {
-            var changed = false;
-
-            var tasks = new List<Task>();
-            foreach (var list in lists)
-            {
-                if (TextTranslationService.IsForeign(list.DishName))
-                {
-                    var l = list;
-                    tasks.Add(Task.Run(async () =>
-                    {
-                        var t = await _translator.ToRussianAsync(l.DishName);
-                        if (t != l.DishName) { l.DishName = Clip(t, 100); changed = true; }
-                    }));
-                }
-
-                foreach (var item in list.Items)
-                {
-                    var it = item;
-                    if (TextTranslationService.IsForeign(it.Name))
-                    {
-                        tasks.Add(Task.Run(async () =>
-                        {
-                            var t = await _translator.IngredientToRussianAsync(it.Name);
-                            if (t != it.Name) { it.Name = Clip(t, 100); changed = true; }
-                        }));
-                    }
-                    if (TextTranslationService.IsForeign(it.Amount))
-                    {
-                        tasks.Add(Task.Run(async () =>
-                        {
-                            var t = await _translator.ToRussianAsync(it.Amount!);
-                            if (t != it.Amount) { it.Amount = Clip(t, 50); changed = true; }
-                        }));
-                    }
-                }
-            }
-
-            if (tasks.Count == 0) return;
-            await Task.WhenAll(tasks);
-            if (changed) await _context.SaveChangesAsync();
+            return responses.SelectMany(r => r)
+                .GroupBy(m => m.Id)
+                .Select(g => g.First())
+                .Take(12)
+                .ToList();
         }
 
         private async Task<bool> ListLimitReached(string userId)
         {
             if (await _context.ShoppingLists.CountAsync(l => l.UserId == userId) < MaxLists) return false;
-            TempData["Msg"] = $"Можно хранить не больше {MaxLists} списков. Удалите ненужные.";
+            TempData["Msg"] = _localizer.Format("SL.ErrorLimit", MaxLists);
             return true;
         }
 

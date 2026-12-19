@@ -51,6 +51,7 @@ namespace RecipeSite.Services
         public EdamamService(HttpClient httpClient, IConfiguration configuration)
         {
             _httpClient = httpClient;
+            _httpClient.Timeout = TimeSpan.FromSeconds(4);
             _appId = configuration["RecipeApis:EdamamAppId"] ?? "";
             _appKey = configuration["RecipeApis:EdamamAppKey"] ?? "";
         }
@@ -63,6 +64,9 @@ namespace RecipeSite.Services
 
         public async Task<List<CatalogRecipe>> SearchAsync(string query, int number = 12)
         {
+            if (string.IsNullOrWhiteSpace(_appId) || string.IsNullOrWhiteSpace(_appKey))
+                return new List<CatalogRecipe>();
+
             try
             {
                 var url = $"{BaseUrl}?type=public&q={Uri.EscapeDataString(query)}&app_id={_appId}&app_key={_appKey}";
@@ -90,6 +94,9 @@ namespace RecipeSite.Services
 
         public async Task<EdamamRecipe?> GetByIdAsync(string id)
         {
+            if (string.IsNullOrWhiteSpace(_appId) || string.IsNullOrWhiteSpace(_appKey))
+                return null;
+
             try
             {
                 var url = $"{BaseUrl}/{id}?type=public&app_id={_appId}&app_key={_appKey}";

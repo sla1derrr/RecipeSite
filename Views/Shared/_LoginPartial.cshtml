@@ -3,44 +3,60 @@
 @inject SignInManager<ApplicationUser> SignInManager
 @inject UserManager<ApplicationUser> UserManager
 
-<ul class="navbar-nav">
 @if (SignInManager.IsSignedIn(User))
 {
     var currentUser = await UserManager.GetUserAsync(User);
-
     var avatarUrl = currentUser?.AvatarUrl;
     var avatarPreset = currentUser?.AvatarPreset;
-    var nickname = !string.IsNullOrEmpty(currentUser?.FirstName) ? currentUser.FirstName : (currentUser?.UserName ?? "Профиль");
+    var nickname = !string.IsNullOrEmpty(currentUser?.FirstName) ? currentUser.FirstName : (currentUser?.UserName ?? L["Nav.Profile"]);
 
-    <li class="nav-item dropdown">
-        <a class="nav-link dropdown-toggle d-flex align-items-center text-dark" href="#" id="userMenuLink" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+    <div class="dropdown">
+        <a class="user-pill-btn dropdown-toggle" href="#" id="userMenuLink" role="button" data-bs-toggle="dropdown" aria-expanded="false">
             @if (!string.IsNullOrEmpty(avatarUrl))
             {
-                <img src="@avatarUrl" alt="Аватар" style="width:32px;height:32px;border-radius:50%;object-fit:cover;margin-right:8px;" />
+                <img src="@avatarUrl" alt="@nickname" class="user-avatar-img" />
+            }
+            else if (!string.IsNullOrEmpty(avatarPreset))
+            {
+                <span class="user-avatar-emoji">@avatarPreset</span>
             }
             else
             {
-                <span style="font-size:22px;margin-right:8px;">@(string.IsNullOrEmpty(avatarPreset) ? "👤" : avatarPreset)</span>
+                <span class="user-avatar-emoji">
+                    <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                </span>
             }
-            <span class="fw-bold">@nickname</span>
+            <span class="text-truncate" style="max-width: 120px;">@nickname</span>
         </a>
-        <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0 rounded-3 mt-2" aria-labelledby="userMenuLink">
+        <ul class="dropdown-menu dropdown-menu-end mt-2" aria-labelledby="userMenuLink">
             <li>
-                <a class="dropdown-item py-2" asp-area="Identity" asp-page="/Account/Manage/Index">Профиль</a>
+                <a class="dropdown-item" asp-area="Identity" asp-page="/Account/Manage/Index">
+                    <span>@L["Nav.Profile"]</span>
+                    <svg class="icon icon-sm opacity-75" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                </a>
             </li>
-            <li><hr class="dropdown-divider"></li>
             <li>
-                <form class="form-inline" asp-area="Identity" asp-page="/Account/Logout" asp-route-returnUrl="@Url.Action("Index", "Home", new { area = "" })">
-                    <button type="submit" class="dropdown-item py-2 text-danger">Выйти</button>
+                <a class="dropdown-item" asp-area="" asp-controller="Recipes" asp-action="MyRecipes">
+                    <span>@L["Nav.MyRecipes"]</span>
+                    <svg class="icon icon-sm opacity-75" viewBox="0 0 24 24"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+                </a>
+            </li>
+            <li><hr class="dropdown-divider" /></li>
+            <li>
+                <form class="m-0" asp-area="Identity" asp-page="/Account/Logout" asp-route-returnUrl="@Url.Action("Index", "Home", new { area = "" })">
+                    <button type="submit" class="dropdown-item is-danger w-100">
+                        <span>@L["Nav.Logout"]</span>
+                        <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+                    </button>
                 </form>
             </li>
         </ul>
-    </li>
+    </div>
 }
 else
 {
-    <li class="nav-item">
-        <a class="nav-link text-dark fw-bold" asp-area="Identity" asp-page="/Account/Login">Войти</a>
-    </li>
+    <div class="d-flex align-items-center gap-2">
+        <a class="btn-fd-ghost" asp-area="Identity" asp-page="/Account/Login">@L["Nav.Login"]</a>
+        <a class="btn-fd-primary btn-fd-sm" asp-area="Identity" asp-page="/Account/Register">@L["Nav.Register"]</a>
+    </div>
 }
-</ul>

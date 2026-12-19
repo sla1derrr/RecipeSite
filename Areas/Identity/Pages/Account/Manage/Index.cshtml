@@ -1,134 +1,104 @@
 ﻿@page
 @model IndexModel
 @{
-    ViewData["Title"] = "Профиль";
+    ViewData["Title"] = L["Manage.NavProfile"];
     ViewData["ActivePage"] = ManageNavPages.Index;
 }
 
-<h4 class="fw-bold mb-4">Профиль</h4>
+<h2 class="h4 fw-bold mb-4" style="font-family: var(--font-sans);">@L["Manage.NavProfile"]</h2>
 <partial name="_StatusMessage" for="StatusMessage" />
 
 <form id="profile-form" method="post" enctype="multipart/form-data">
-    <div asp-validation-summary="All" class="text-danger mb-3" role="alert"></div>
+    <div asp-validation-summary="All" class="text-danger small mb-3" role="alert"></div>
 
-    <div class="row align-items-center mb-4">
-        <div class="col-12">
-            <div class="d-flex align-items-center p-3 rounded-3 bg-light border">
-                <div class="me-3">
-                    @if (!string.IsNullOrEmpty(Model.CurrentAvatarUrl))
-                    {
-                        <img src="@Model.CurrentAvatarUrl" alt="Avatar" class="rounded-circle shadow-sm"
-                             style="width: 65px; height: 65px; object-fit: cover;" id="avatar-preview" />
-                    }
-                    else
-                    {
-                        <div class="fs-1 d-flex align-items-center justify-content-center bg-white rounded-circle shadow-sm"
-                             style="width: 65px; height: 65px;" id="avatar-preview">
-                            @(string.IsNullOrEmpty(Model.CurrentAvatarPreset) ? "👤" : Model.CurrentAvatarPreset)
-                        </div>
-                    }
-                </div>
-                <div>
-                    <span class="text-muted small d-block">Текущий аккаунт</span>
-                    <h4 class="fw-bold mb-0 text-dark">@Model.Input.NewUsername</h4>
-                </div>
+    <div class="fd-surface-subtle p-3 mb-4 d-flex align-items-center gap-3">
+        @if (!string.IsNullOrEmpty(Model.CurrentAvatarUrl))
+        {
+            <img src="@Model.CurrentAvatarUrl" alt="Avatar" class="avatar-circle avatar-circle--lg" id="avatar-preview" />
+        }
+        else
+        {
+            <div class="avatar-circle avatar-circle--lg" id="avatar-preview">
+                @(string.IsNullOrEmpty(Model.CurrentAvatarPreset) ? "🍳" : Model.CurrentAvatarPreset)
             </div>
+        }
+        <div class="min-w-0">
+            <span class="form-label-caps mb-0">@L["Manage.CurrentAccount"]</span>
+            <div class="h5 fw-bold mb-0 text-truncate">@Model.Input.NewUsername</div>
         </div>
     </div>
 
-    <div class="row">
-        <!-- Левая колонка: Никнейм -->
+    <div class="row g-4">
         <div class="col-lg-6">
-            <div class="mb-3">
-                <label asp-for="Input.NewUsername" class="form-label text-muted small fw-bold">Никнейм</label>
-                <input asp-for="Input.NewUsername" class="form-control rounded-3 py-2"
-                       placeholder="Введите ваш никнейм" />
-                <span asp-validation-for="Input.NewUsername" class="text-danger small"></span>
-            </div>
+            <label asp-for="Input.NewUsername" class="form-label-caps">@L["Manage.Nickname"]</label>
+            <input asp-for="Input.NewUsername" class="form-control" placeholder="@L["Manage.NicknamePlaceholder"]" />
+            <span asp-validation-for="Input.NewUsername" class="text-danger small"></span>
         </div>
 
-        <!-- Правая колонка: Выбор смайлика или файла -->
-        <div class="col-lg-6 border-start ps-lg-4 mt-4 mt-lg-0">
-            <div class="mb-3">
-                <label class="form-label text-muted small fw-bold">Выберите стандартный смайлик</label>
-                <div class="d-flex flex-wrap gap-2 mt-1">
-                    @{
-                        int i = 0;
-                    }
-                    @foreach (var emoji in new[] { "🍳", "🍕", "🍰", "🍜", "🍇", "🥑", "😎", "🐱", "🚀" })
-                    {
-                        i++;
-                        <div class="form-check p-0">
-                            <input type="radio" class="btn-check" name="SelectedEmoji" id="emoji-@i" value="@emoji"
-                                   autocomplete="off">
-                            <label
-                                class="btn btn-outline-danger rounded-circle p-0 fs-5 d-flex align-items-center justify-content-center shadow-sm"
-                                style="width: 45px; height: 45px; cursor: pointer;" for="emoji-@i">
-                                @emoji
-                            </label>
-                        </div>
-                    }
-                </div>
+        <div class="col-lg-6">
+            <label class="form-label-caps">@L["Manage.ChooseEmoji"]</label>
+            <div class="d-flex flex-wrap gap-2 mb-4">
+                @{
+                    int i = 0;
+                }
+                @foreach (var emoji in new[] { "🍳", "🍕", "🍰", "🍜", "🍇", "🥑", "😎", "🐱", "🚀" })
+                {
+                    i++;
+                    <div>
+                        <input type="radio" class="btn-check" name="SelectedEmoji" id="emoji-@i" value="@emoji"
+                               checked="@(Model.CurrentAvatarPreset == emoji)" autocomplete="off" />
+                        <label class="emoji-choice-label" for="emoji-@i">@emoji</label>
+                    </div>
+                }
             </div>
 
-            <div class="mb-3 mt-4">
-                <label class="form-label text-muted small fw-bold">Или загрузите свою картинку</label>
-                <input type="file" asp-for="UploadedAvatar" id="avatarFileinput" class="form-control rounded-3 py-2"
-                       accept="image/*" />
-            </div>
+            <label class="form-label-caps" for="avatarFileinput">@L["Manage.UploadPhoto"]</label>
+            <input type="file" asp-for="UploadedAvatar" id="avatarFileinput" class="form-control" accept="image/*" />
         </div>
     </div>
 
-    <button type="submit" class="w-100 btn btn-lg mt-4 shadow-sm text-white rounded-3"
-            style="background-color: #ff6b8b; border: none; cursor: pointer; position: relative; z-index: 10;">
-        Сохранить профиль
-    </button>
+    <button type="submit" class="btn-fd-primary btn-fd-lg w-100 mt-4">@L["Manage.SaveProfile"]</button>
 </form>
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
     <script>
-        const fileInput = document.getElementById('avatarFileinput');
-        const emojiRadios = document.querySelectorAll('input[name="SelectedEmoji"]');
+        (function () {
+            var fileInput = document.getElementById('avatarFileinput');
+            var emojiRadios = document.querySelectorAll('input[name="SelectedEmoji"]');
 
-        fileInput.addEventListener('change', function (event) {
-            emojiRadios.forEach(radio => radio.checked = false);
-
-            const file = event.target.files[0];
-            if (file) {
-                const reader = new FileReader();
+            fileInput.addEventListener('change', function (event) {
+                emojiRadios.forEach(function (r) { r.checked = false; });
+                var file = event.target.files[0];
+                if (!file) return;
+                var reader = new FileReader();
                 reader.onload = function (e) {
-                    const preview = document.getElementById('avatar-preview');
+                    var preview = document.getElementById('avatar-preview');
                     if (preview && preview.tagName === 'IMG') {
                         preview.src = e.target.result;
                     } else if (preview) {
-                        const newImg = document.createElement('img');
+                        var newImg = document.createElement('img');
                         newImg.src = e.target.result;
-                        newImg.className = 'rounded-circle shadow-sm';
-                        newImg.style.width = '65px';
-                        newImg.style.height = '65px';
-                        newImg.style.objectFit = 'cover';
+                        newImg.alt = 'Avatar';
+                        newImg.className = 'avatar-circle avatar-circle--lg';
                         newImg.id = 'avatar-preview';
                         preview.parentNode.replaceChild(newImg, preview);
                     }
-                }
+                };
                 reader.readAsDataURL(file);
-            }
-        });
-
-        emojiRadios.forEach(radio => {
-            radio.addEventListener('change', function () {
-                fileInput.value = '';
-
-                const preview = document.getElementById('avatar-preview');
-                const newDiv = document.createElement('div');
-                newDiv.className = 'fs-1 d-flex align-items-center justify-content-center bg-white rounded-circle shadow-sm';
-                newDiv.style.width = '65px';
-                newDiv.style.height = '65px';
-                newDiv.id = 'avatar-preview';
-                newDiv.innerText = this.value;
-                preview.parentNode.replaceChild(newDiv, preview);
             });
-        });
+
+            emojiRadios.forEach(function (radio) {
+                radio.addEventListener('change', function () {
+                    fileInput.value = '';
+                    var preview = document.getElementById('avatar-preview');
+                    var newDiv = document.createElement('div');
+                    newDiv.className = 'avatar-circle avatar-circle--lg';
+                    newDiv.id = 'avatar-preview';
+                    newDiv.textContent = this.value;
+                    preview.parentNode.replaceChild(newDiv, preview);
+                });
+            });
+        })();
     </script>
 }

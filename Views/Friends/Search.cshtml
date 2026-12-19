@@ -1,73 +1,95 @@
 @model List<RecipeSite.Models.ApplicationUser>
 @{
-    ViewData["Title"] = "Поиск друзей";
+    ViewData["Title"] = L["Fr.SearchTitle"];
     var query = ViewBag.Query as string;
     var statusByUserId = ViewBag.StatusByUserId as Dictionary<string, string> ?? new Dictionary<string, string>();
+    var users = Model ?? new List<RecipeSite.Models.ApplicationUser>();
 }
 
-<div class="container mt-4 mb-5">
-    <div class="card shadow border-0 rounded-4 p-4 p-md-5 bg-white">
-        <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
-            <h3 class="fw-bold text-dark mb-0">Поиск друзей 🔍</h3>
-            <a asp-controller="Friends" asp-action="Index" class="btn btn-outline-secondary rounded-3 fw-bold">Мои друзья</a>
+<div class="container pb-5">
+    <div class="fd-page-header d-flex flex-wrap justify-content-between align-items-end gap-3 anim-enter">
+        <div>
+            <div class="eyebrow mb-2">Foodify</div>
+            <h1 class="fd-page-title">@L["Fr.SearchTitle"]</h1>
         </div>
+        <a asp-controller="Friends" asp-action="Index" class="btn-fd-secondary btn-fd-sm">
+            <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+            <span>@L["Fr.MyFriendsBtn"]</span>
+        </a>
+    </div>
 
-        <form asp-controller="Friends" asp-action="Search" method="get" class="mb-4">
-            <div class="input-group">
-                <input type="text" name="query" class="form-control rounded-start-3 py-2" placeholder="Введите ник пользователя..." value="@query" />
-                <button type="submit" class="btn text-white fw-bold px-4 rounded-end-3" style="background-color:#ff6b8b;border:none;">Найти</button>
+    <div class="fd-surface p-4 p-md-5 anim-enter anim-delay-1">
+        <form asp-controller="Friends" asp-action="Search" method="get" class="d-flex flex-column flex-sm-row gap-2 mb-4">
+            <div class="rb-input-group flex-grow-1">
+                <span class="rb-input-icon">
+                    <svg class="icon icon-sm" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                </span>
+                <input type="text" name="query" class="form-control" placeholder="@L["Fr.SearchPlaceholder"]" value="@query" />
             </div>
+            <button type="submit" class="btn-fd-primary px-4">@L["SL.FindBtn"]</button>
         </form>
 
-        @if (!string.IsNullOrWhiteSpace(query) && !Model.Any())
+        @if (!string.IsNullOrWhiteSpace(query) && !users.Any())
         {
-            <p class="text-muted text-center py-4">Никого не найдено по запросу «@query» 🤷</p>
+            <div class="text-center py-4">
+                <p class="mb-0" style="color: var(--ink-muted);">@L.Format("Fr.SearchNotFound", query)</p>
+            </div>
         }
 
         <div class="row g-3">
-            @foreach (var user in Model)
+            @foreach (var user in users)
             {
                 var status = statusByUserId.TryGetValue(user.Id, out var s) ? s : "none";
+                var displayName = !string.IsNullOrWhiteSpace(user.FirstName) ? user.FirstName : (user.UserName ?? L["Fr.Unnamed"]);
+
                 <div class="col-md-6">
-                    <div class="d-flex align-items-center justify-content-between p-3 rounded-4 border bg-light">
-                        <a asp-controller="Friends" asp-action="Profile" asp-route-userId="@user.Id" class="d-flex align-items-center text-decoration-none text-dark">
+                    <div class="friend-row-card">
+                        <a asp-controller="Friends" asp-action="Profile" asp-route-userId="@user.Id" class="d-flex align-items-center gap-3 text-decoration-none min-w-0">
                             @if (!string.IsNullOrEmpty(user.AvatarUrl))
                             {
-                                <img src="@user.AvatarUrl" alt="@user.UserName" style="width:44px;height:44px;border-radius:50%;object-fit:cover;margin-right:12px;" />
+                                <img src="@user.AvatarUrl" alt="@displayName" class="avatar-circle" />
+                            }
+                            else if (!string.IsNullOrEmpty(user.AvatarPreset))
+                            {
+                                <span class="avatar-circle">@user.AvatarPreset</span>
                             }
                             else
                             {
-                                <span style="font-size:32px;margin-right:12px;">@(string.IsNullOrEmpty(user.AvatarPreset) ? "👤" : user.AvatarPreset)</span>
+                                <span class="avatar-circle">
+                                    <svg class="icon" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                                </span>
                             }
-                            <div>
-                                <div class="fw-bold">@user.UserName</div>
-                                @if (!string.IsNullOrEmpty(user.FirstName))
+                            <div class="min-w-0">
+                                <div class="fw-bold text-truncate" style="color: var(--ink-primary);">@displayName</div>
+                                @if (!string.IsNullOrWhiteSpace(user.UserName) && user.UserName != displayName)
                                 {
-                                    <div class="text-muted small">@user.FirstName @user.LastName</div>
+                                    <div class="small text-truncate" style="color: var(--ink-muted);">@user.UserName</div>
                                 }
                             </div>
                         </a>
 
-                        @if (status == "friends")
-                        {
-                            <span class="badge rounded-pill bg-success-subtle text-success px-3 py-2">Друзья ✓</span>
-                        }
-                        else if (status == "pending_out")
-                        {
-                            <span class="badge rounded-pill bg-secondary-subtle text-secondary px-3 py-2">Заявка отправлена</span>
-                        }
-                        else if (status == "pending_in")
-                        {
-                            <a asp-controller="Friends" asp-action="Index" class="badge rounded-pill bg-warning-subtle text-dark px-3 py-2 text-decoration-none">Ответить на заявку</a>
-                        }
-                        else
-                        {
-                            <form asp-controller="Friends" asp-action="SendRequest" method="post">
-                                <input type="hidden" name="userId" value="@user.Id" />
-                                <input type="hidden" name="returnQuery" value="@query" />
-                                <button type="submit" class="btn btn-sm text-white fw-bold rounded-3 px-3" style="background-color:#ff6b8b;border:none;">+ Добавить</button>
-                            </form>
-                        }
+                        <div class="flex-shrink-0">
+                            @if (status == "friends")
+                            {
+                                <span class="fd-pill-badge fd-pill-badge--sage">@L["Fr.BadgeFriends"] ✓</span>
+                            }
+                            else if (status == "pending_out")
+                            {
+                                <span class="fd-pill-badge fd-pill-badge--neutral">@L["Fr.BadgePendingOut"]</span>
+                            }
+                            else if (status == "pending_in")
+                            {
+                                <a asp-controller="Friends" asp-action="Index" class="fd-pill-badge fd-pill-badge--gold text-decoration-none">@L["Fr.BadgePendingIn"]</a>
+                            }
+                            else
+                            {
+                                <form asp-controller="Friends" asp-action="SendRequest" method="post" class="m-0">
+                                    <input type="hidden" name="userId" value="@user.Id" />
+                                    <input type="hidden" name="returnQuery" value="@query" />
+                                    <button type="submit" class="btn-fd-primary btn-fd-sm">+ @L["Fr.AddFriend"]</button>
+                                </form>
+                            }
+                        </div>
                     </div>
                 </div>
             }

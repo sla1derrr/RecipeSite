@@ -1,220 +1,210 @@
 @using RecipeSite.Services
 @{
-    ViewData["Title"] = "Крути колесо!";
+    ViewData["Title"] = L["Wheel.ResultTitle"];
     var items = ViewBag.Items as List<WheelItem> ?? new List<WheelItem>();
     var winnerIndex = (int)(ViewBag.WinnerIndex ?? 0);
     var count = items.Count;
     var sliceAngle = count > 0 ? 360.0 / count : 360.0;
 
-    // Единая палитра цветов для секторов и легенды
-    var palette = new List<string>();
+    // Curated warm editorial culinary palette (harmonious & legible)
+    var culinaryPalette = new[]
+    {
+        "#C84B31", "#2D5A4C", "#C47D27", "#7D3E57",
+        "#5B7542", "#B24C2B", "#2F6C73", "#D0953B",
+        "#8D353C", "#487A6A", "#D96A42", "#59483E"
+    };
+
+    var palette = new List<string>(count);
     for (int i = 0; i < count; i++)
     {
-        double hue = (360.0 / Math.Max(count, 1)) * i;
-        palette.Add($"hsl({hue.ToString(System.Globalization.CultureInfo.InvariantCulture)}, 75%, 60%)");
+        palette.Add(culinaryPalette[i % culinaryPalette.Length]);
     }
+    // Avoid matching color between first and last slice when count wraps
+    if (count > 2 && palette[^1] == palette[0])
+    {
+        palette[^1] = culinaryPalette[2];
+    }
+
+    var gradientStops = new List<string>();
+    double acc = 0;
+    for (int i = 0; i < count; i++)
+    {
+        var from = acc;
+        var to = acc + sliceAngle;
+        gradientStops.Add($"{palette[i]} {from.ToString(System.Globalization.CultureInfo.InvariantCulture)}deg {to.ToString(System.Globalization.CultureInfo.InvariantCulture)}deg");
+        acc = to;
+    }
+    var gradientCss = string.Join(", ", gradientStops);
 }
 
-<div class="container mt-4 mb-5">
-    <div class="card shadow border-0 rounded-4 p-4 p-md-5 bg-white">
-        
-        <div class="d-flex justify-content-between align-items-center mb-4">
+<div class="container py-4 pb-5">
+    <div class="fd-surface p-4 p-md-5 anim-enter">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
             <div>
-                <h3 class="fw-bold mb-1 text-dark">Крути колесо! 🎡</h3>
-                <p class="text-muted mb-0 small">Колесо выберет блюдо для сегодняшнего ужина.</p>
+                <div class="eyebrow mb-1">Foodify</div>
+                <h1 class="fd-page-title mb-1">@L["Wheel.ResultTitle"]</h1>
+                <p class="small mb-0" style="color: var(--ink-secondary);">@L["Wheel.ResultSubtitle"]</p>
             </div>
-            <a asp-controller="Wheel" asp-action="Index" class="btn btn-outline-secondary rounded-3 px-3 py-2 border-0 bg-light shadow-sm text-dark fw-bold">
-                ← Выбрать заново
+            <a asp-controller="Wheel" asp-action="Index" class="btn-fd-secondary btn-fd-sm">
+                <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+                <span>@L["Wheel.ChooseAgain"]</span>
             </a>
         </div>
 
-        <div class="row align-items-center g-4">
-            <!-- Левая колонка: Большое чистое колесо -->
-            <div class="col-lg-7 text-center position-relative py-3">
-                <div class="wheel-container d-inline-block position-relative">
-                    <!-- Указатель сверху -->
-                    <div class="wheel-pointer">▼</div>
-                    
-                    @{
-                        var gradientStops = new List<string>();
-                        double acc = 0;
-                        for (int i = 0; i < count; i++)
-                        {
-                            var color = palette[i];
-                            var from = acc;
-                            var to = acc + sliceAngle;
-                            gradientStops.Add($"{color} {from.ToString(System.Globalization.CultureInfo.InvariantCulture)}deg {to.ToString(System.Globalization.CultureInfo.InvariantCulture)}deg");
-                            acc = to;
-                        }
-                        var gradientCss = string.Join(", ", gradientStops);
-                    }
+        <div class="row align-items-center g-4 g-lg-5">
+            <!-- Interactive Wheel -->
+            <div class="col-lg-7 text-center py-2">
+                <div class="wheel-stage">
+                    <div id="wheelPointer" class="wheel-pointer-pin" aria-hidden="true">
+                        <svg width="34" height="38" viewBox="0 0 34 38" fill="none">
+                            <path d="M17 36L4 10C2.2 6.4 4.8 2 8.9 2H25.1C29.2 2 31.8 6.4 30 10L17 36Z" fill="#1C1917" stroke="#FAF7F2" stroke-width="3"/>
+                            <circle cx="17" cy="12" r="3.2" fill="#C84B31"/>
+                        </svg>
+                    </div>
 
-                    <!-- Колесо с подписями блюд прямо на секторах (440px) -->
-                    <div id="wheel" class="wheel shadow-lg mx-auto" style="background: conic-gradient(@gradientCss); width: 440px; height: 440px; border-radius: 50%; position: relative; overflow: hidden; border: 8px solid #fff;">
-                        @for (int i = 0; i < count; i++)
-                        {
-                            var sliceCenter = i * sliceAngle + sliceAngle / 2;
-                            var labelRotation = sliceCenter - 90;
-                            <div class="wheel-label-line" style="transform: rotate(@(labelRotation.ToString(System.Globalization.CultureInfo.InvariantCulture))deg);">
-                                <span class="wheel-label-text">@items[i].Title</span>
-                            </div>
-                        }
+                    <div class="wheel-disc-frame">
+                        <div id="wheel" class="wheel-disc" style="background: conic-gradient(@gradientCss);">
+                            @for (int i = 0; i < count; i++)
+                            {
+                                var sliceCenter = i * sliceAngle + sliceAngle / 2;
+                                var labelRotation = sliceCenter - 90;
+                                <div class="wheel-label-line" style="transform: rotate(@(labelRotation.ToString(System.Globalization.CultureInfo.InvariantCulture))deg);">
+                                    <span class="wheel-label-text">@items[i].Title</span>
+                                </div>
+                            }
+                        </div>
+
+                        <button type="button" id="wheelHubBtn" class="wheel-hub" aria-label="@L["Wheel.SpinBtn"]">
+                            <img src="~/images/logo.svg" alt="" width="34" height="34" style="border-radius: 8px;" />
+                        </button>
                     </div>
                 </div>
 
                 <div class="mt-4">
-                    <button id="spinButton" class="btn btn-lg text-white fw-bold px-5 py-3 rounded-3 shadow-sm" style="background-color: #ff6b8b; border: none; font-size: 1.1rem;">
-                        🎡 Крутить колесо!
+                    <button id="spinButton" type="button" class="btn-fd-primary btn-fd-lg px-5">
+                        <svg class="icon" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+                        <span id="spinBtnText">@L["Wheel.SpinBtn"]</span>
                     </button>
                 </div>
             </div>
 
-            <!-- Правая колонка: Легенда и результат -->
+            <!-- Winner Card & Legend -->
             <div class="col-lg-5">
-                <div class="p-3 rounded-4 bg-light border mb-4">
-                    <h6 class="fw-bold mb-3 text-dark">Варианты на колесе (@count)</h6>
-                    <div style="max-height: 250px; overflow-y: auto;" class="pe-2">
+                <div id="winnerCard" class="winner-reveal-card d-none mb-4 text-center">
+                    <span class="fd-pill-badge fd-pill-badge--gold mb-2">@L["Wheel.WinnerLabel"]</span>
+                    <h2 id="winnerTitle" class="h4 mb-3"></h2>
+                    <img id="winnerImage" src="" alt="" class="img-fluid rounded-4 mb-3 d-none" style="max-height: 185px; width: 100%; object-fit: cover;" />
+                    <div class="d-grid">
+                        <a id="winnerLink" href="#" class="btn-fd-primary d-none">
+                            <span>@L["Wheel.OpenRecipe"]</span>
+                            <svg class="icon icon-sm btn-arrow" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+                        </a>
+                    </div>
+                </div>
+
+                <div class="fd-surface-subtle p-3">
+                    <div class="form-label-caps mb-2">@L.Format("Wheel.OptionsCount", count)</div>
+                    <div style="max-height: 280px; overflow-y: auto;" class="d-flex flex-column gap-2 pe-1">
                         @for (int i = 0; i < count; i++)
                         {
-                            var color = palette[i];
-                            <div class="d-flex align-items-center mb-2 legend-item p-2 rounded-3 bg-white border-0 shadow-sm" data-index="@i">
-                                <div style="width:16px; height:16px; border-radius:4px; background:@color; margin-right:12px; flex-shrink:0;"></div>
-                                <span class="small text-dark text-truncate fw-medium">@items[i].Title</span>
+                            <div class="wheel-legend-item" data-index="@i">
+                                <span style="width:14px;height:14px;border-radius:4px;background:@palette[i];flex-shrink:0;"></span>
+                                <span class="small text-truncate">@items[i].Title</span>
                             </div>
                         }
                     </div>
                 </div>
-
-                <!-- Карточка победителя -->
-                <div id="winnerCard" class="card p-4 shadow-sm border-0 rounded-4 d-none text-center bg-light text-dark">
-                    <h5 class="fw-bold text-muted small text-uppercase mb-1">🎉 Сегодня готовим:</h5>
-                    <h3 id="winnerTitle" class="fw-bold mb-3" style="color: #ff6b8b;"></h3>
-                    <img id="winnerImage" src="" alt="" class="img-fluid rounded-4 mb-3 d-none shadow-sm" style="max-height: 160px; width: 100%; object-fit: cover;" />
-                    <div class="d-grid">
-                        <a id="winnerLink" href="#" class="btn text-white fw-bold py-2 rounded-3 d-none shadow-sm" target="_blank" style="background-color: #ff6b8b; border: none;">
-                            🔗 Открыть рецепт
-                        </a>
-                    </div>
-                </div>
             </div>
         </div>
-
     </div>
 </div>
 
-<script>
-    const items = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(items));
-    const sliceAngle = @(sliceAngle.ToString(System.Globalization.CultureInfo.InvariantCulture));
-    let winnerIndex = @winnerIndex;
+@section Scripts {
+    <script>
+        (function () {
+            var items = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(items));
+            var sliceAngle = @(sliceAngle.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            var spinAgainLabel = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(L["Wheel.SpinAgainBtn"]));
 
-    const wheel = document.getElementById('wheel');
-    const spinButton = document.getElementById('spinButton');
+            var wheel = document.getElementById('wheel');
+            var pointer = document.getElementById('wheelPointer');
+            var spinButton = document.getElementById('spinButton');
+            var spinBtnText = document.getElementById('spinBtnText');
+            var hubBtn = document.getElementById('wheelHubBtn');
+            var winnerCard = document.getElementById('winnerCard');
 
-    // Храним накопленный угол поворота, чтобы каждый следующий спин крутил
-    // колесо ДАЛЬШЕ, а не ставил тот же самый угол (иначе анимация не запустится повторно)
-    let currentRotation = 0;
+            var currentRotation = 0;
+            var isSpinning = false;
 
-    spinButton.addEventListener('click', function () {
-        spinButton.disabled = true;
-        document.getElementById('winnerCard').classList.add('d-none');
+            function triggerSpin() {
+                if (isSpinning || !items || items.length === 0) return;
+                isSpinning = true;
+                spinButton.disabled = true;
+                if (hubBtn) hubBtn.disabled = true;
+                winnerCard.classList.add('d-none');
 
-        // Выбираем новый случайный результат при каждом клике
-        winnerIndex = Math.floor(Math.random() * items.length);
+                var winnerIndex = Math.floor(Math.random() * items.length);
+                var targetSliceCenter = winnerIndex * sliceAngle + sliceAngle / 2;
+                var desiredMod = (360 - targetSliceCenter + 360) % 360;
+                var currentMod = ((currentRotation % 360) + 360) % 360;
+                var diff = (desiredMod - currentMod + 360) % 360;
 
-        const targetSliceCenter = winnerIndex * sliceAngle + sliceAngle / 2;
-        const desiredMod = (360 - targetSliceCenter + 360) % 360;
-        const currentMod = ((currentRotation % 360) + 360) % 360;
-        // Разница, которую нужно докрутить сверх текущего положения, чтобы попасть на нужный сектор
-        const diff = (desiredMod - currentMod + 360) % 360;
+                currentRotation += 6 * 360 + diff;
 
-        const fullSpins = 6 * 360;
-        currentRotation += fullSpins + diff;
+                wheel.style.transition = 'transform 4.3s cubic-bezier(0.14, 0.72, 0.12, 1)';
+                wheel.style.transform = 'rotate(' + currentRotation + 'deg)';
 
-        wheel.style.transition = 'transform 4.5s cubic-bezier(0.15, 0.7, 0.1, 1)';
-        wheel.style.transform = 'rotate(' + currentRotation + 'deg)';
-
-        setTimeout(function () {
-            const winner = items[winnerIndex];
-            document.getElementById('winnerTitle').textContent = winner.Title;
-
-            const img = document.getElementById('winnerImage');
-            if (winner.ImageUrl) {
-                img.src = winner.ImageUrl;
-                img.classList.remove('d-none');
-            } else {
-                img.classList.add('d-none');
-            }
-
-            const link = document.getElementById('winnerLink');
-            if (winner.LinkUrl) {
-                link.href = winner.LinkUrl;
-                link.classList.remove('d-none');
-            } else {
-                link.classList.add('d-none');
-            }
-
-            document.getElementById('winnerCard').classList.remove('d-none');
-
-            document.querySelectorAll('.legend-item').forEach(function (el) {
-                if (parseInt(el.getAttribute('data-index')) === winnerIndex) {
-                    el.style.fontWeight = 'bold';
-                    el.style.backgroundColor = '#ffe3ea';
-                    el.style.border = '1px solid #ff6b8b';
-                } else {
-                    el.style.fontWeight = 'normal';
-                    el.style.backgroundColor = '#fff';
-                    el.style.border = 'none';
+                if (pointer) {
+                    pointer.classList.remove('is-ticking');
+                    void pointer.offsetWidth;
+                    pointer.classList.add('is-ticking');
                 }
-            });
 
-            spinButton.textContent = '🎡 Крутить ещё раз!';
-            spinButton.disabled = false;
-        }, 4700);
-    });
-</script>
+                window.setTimeout(function () {
+                    var winner = items[winnerIndex];
+                    document.getElementById('winnerTitle').textContent = winner.Title;
 
-<style>
-    /* Указатель колеса */
-    .wheel-pointer {
-        position: absolute;
-        top: -18px;
-        left: 50%;
-        transform: translateX(-50%);
-        font-size: 34px;
-        color: #ff6b8b;
-        z-index: 10;
-        text-shadow: 0 2px 4px rgba(0,0,0,0.2);
-    }
-    /* Линия-ось для подписи сектора: идёт от центра колеса к краю под нужным углом */
-    .wheel-label-line {
-        position: absolute;
-        top: 50%;
-        left: 50%;
-        width: 46%;
-        height: 0;
-        transform-origin: 0% 50%;
-        pointer-events: none;
-    }
-    /* Сама подпись: сидит примерно в середине цветного сектора, обрезается многоточием если не влезает */
-    .wheel-label-text {
-        position: absolute;
-        right: 0;
-        top: 0;
-        transform: translateY(-50%);
-        display: inline-block;
-        max-width: 92px;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-        font-size: 11px;
-        font-weight: 700;
-        color: #fff;
-        text-shadow: 0 1px 3px rgba(0,0,0,0.55);
-    }
-    /* Эффект при наведении на кнопку */
-    #spinButton:hover {
-        background-color: #ff5277 !important;
-        transform: translateY(-2px);
-        box-shadow: 0 .5rem 1rem rgba(0,0,0,0.15) !important;
-    }
-</style>
+                    var img = document.getElementById('winnerImage');
+                    if (winner.ImageUrl) {
+                        img.src = winner.ImageUrl;
+                        img.alt = winner.Title;
+                        img.classList.remove('d-none');
+                    } else {
+                        img.classList.add('d-none');
+                    }
+
+                    var link = document.getElementById('winnerLink');
+                    if (winner.LinkUrl) {
+                        link.href = winner.LinkUrl;
+                        if (winner.IsInternal) {
+                            link.removeAttribute('target');
+                            link.removeAttribute('rel');
+                        } else {
+                            link.setAttribute('target', '_blank');
+                            link.setAttribute('rel', 'noopener noreferrer');
+                        }
+                        link.classList.remove('d-none');
+                    } else {
+                        link.classList.add('d-none');
+                    }
+
+                    winnerCard.classList.remove('d-none');
+
+                    document.querySelectorAll('.wheel-legend-item').forEach(function (el) {
+                        var isWin = parseInt(el.getAttribute('data-index'), 10) === winnerIndex;
+                        el.classList.toggle('is-winner', isWin);
+                        if (isWin) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+                    });
+
+                    spinBtnText.textContent = spinAgainLabel;
+                    spinButton.disabled = false;
+                    if (hubBtn) hubBtn.disabled = false;
+                    isSpinning = false;
+                }, 4450);
+            }
+
+            spinButton.addEventListener('click', triggerSpin);
+            if (hubBtn) hubBtn.addEventListener('click', triggerSpin);
+        })();
+    </script>
+}

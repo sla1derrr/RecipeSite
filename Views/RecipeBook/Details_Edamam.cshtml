@@ -1,55 +1,80 @@
 @model RecipeSite.Services.EdamamRecipe
 @{
-    ViewData["Title"] = Model.Label;
+    var displayTitle = ViewBag.DisplayTitle as string ?? Model.Label;
+    var ingredients = ViewBag.DisplayIngredients as List<string> ?? Model.IngredientLines ?? new List<string>();
+    ViewData["Title"] = displayTitle;
 }
 
-<div class="my-recipes-page">
-    <a asp-controller="RecipeBook" asp-action="Index" class="btn btn-outline-secondary mb-4">← Назад к каталогу</a>
+<div class="container py-4 pb-5">
+    <div class="mb-3">
+        <a asp-controller="RecipeBook" asp-action="Index" class="btn-fd-secondary btn-fd-sm">
+            <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+            <span>@L["RB.BackToCatalog"]</span>
+        </a>
+    </div>
 
-    <div class="card shadow-sm soft-card p-4">
-        <div class="row">
-            <div class="col-md-5 mb-3">
+    <article class="fd-surface p-4 p-md-5 anim-enter">
+        <div class="row g-4 g-lg-5 align-items-start">
+            <div class="col-lg-5">
                 @if (!string.IsNullOrEmpty(Model.Image))
                 {
-                    <img src="@Model.Image" alt="@Model.Label" class="img-fluid rounded-4 shadow-sm" />
+                    <img src="@Model.Image" alt="@displayTitle" class="recipe-detail-hero-img" decoding="async" />
                 }
-            </div>
-            <div class="col-md-7">
-                <h2 class="mb-2">@Model.Label</h2>
-                <div class="mb-3">
-                    @if (!string.IsNullOrEmpty(Model.Source))
-                    {
-                        <span class="badge bg-secondary me-2">📖 @Model.Source</span>
-                    }
-                    @if (Model.TotalTime.HasValue && Model.TotalTime > 0)
-                    {
-                        <span class="badge bg-info text-dark">⏱ @Model.TotalTime мин</span>
-                    }
-                </div>
-
-                <h5 class="mt-4 mb-2">Ингредиенты</h5>
-                <ul class="list-group list-group-flush mb-3">
-                    @if (Model.IngredientLines != null)
-                    {
-                        @foreach (var line in Model.IngredientLines)
-                        {
-                            <li class="list-group-item bg-transparent px-0">@line</li>
-                        }
-                    }
-                </ul>
+                else
+                {
+                    <div class="dish-cover-art dish-cover-art--sage recipe-detail-hero-img">
+                        <svg class="icon" style="width:48px;height:48px;" viewBox="0 0 24 24"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>
+                    </div>
+                }
 
                 @if (!string.IsNullOrEmpty(Model.Url))
                 {
-                    <a href="@Model.Url" target="_blank" class="btn btn-outline-primary mb-3">🔗 Оригинальный рецепт</a>
+                    <div class="d-grid mt-3">
+                        <a href="@Model.Url" target="_blank" rel="noopener noreferrer" class="btn-fd-primary w-100">
+                            <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                            <span>@L["RB.OriginalRecipe"]</span>
+                        </a>
+                    </div>
                 }
+            </div>
+
+            <div class="col-lg-7">
+                <div class="d-flex flex-wrap gap-2 mb-3">
+                    @if (!string.IsNullOrEmpty(Model.Source))
+                    {
+                        <span class="fd-pill-badge">@Model.Source</span>
+                    }
+                    @if (Model.TotalTime.HasValue && Model.TotalTime > 0)
+                    {
+                        <span class="fd-pill-badge fd-pill-badge--neutral">@Model.TotalTime @L["RB.MinutesShort"]</span>
+                    }
+                </div>
+
+                <h1 class="fd-page-title mb-4">@displayTitle</h1>
+
+                <div class="d-flex flex-wrap align-items-baseline justify-content-between gap-2 mb-2">
+                    <h2 class="h5 fw-bold mb-0" style="font-family: var(--font-sans);">@L["RB.Ingredients"]</h2>
+                    <span class="small" style="color: var(--ink-muted);">@L["RB.IngredientsHint"]</span>
+                </div>
+
+                <ul class="ingredient-check-list">
+                    @foreach (var line in ingredients)
+                    {
+                        <li class="ingredient-check-item" role="checkbox" aria-checked="false" tabindex="0">
+                            <span class="d-flex align-items-center gap-2">
+                                <span class="ing-check-box">
+                                    <svg class="icon icon-sm" style="width:12px;height:12px;" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+                                </span>
+                                <span class="ing-name fw-semibold">@line</span>
+                            </span>
+                        </li>
+                    }
+                </ul>
             </div>
         </div>
 
-        <hr class="my-4" />
+        <hr class="my-4 my-md-5" style="border-color: var(--border-subtle);" />
 
-        <p class="text-muted">
-            Edamam показывает список ингредиентов, а полную пошаговую инструкцию приготовления
-            можно посмотреть на сайте первоисточника по ссылке выше.
-        </p>
-    </div>
+        <p class="mb-0 small" style="color: var(--ink-secondary);">@L["RB.EdamamNote"]</p>
+    </article>
 </div>

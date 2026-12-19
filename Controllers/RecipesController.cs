@@ -1,5 +1,3 @@
-using System.Text;
-using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -13,9 +11,8 @@ namespace RecipeSite.Controllers
     {
         private readonly ApplicationDbContext _context;
         private readonly UserManager<ApplicationUser> _userManager;
-        private static readonly HttpClient _httpClient = new HttpClient();
 
-        private const long MaxImageBytes = 2 * 1024 * 1024; // 2 МБ
+        private const long MaxImageBytes = 2 * 1024 * 1024; // 2 MB
         private static readonly string[] AllowedImageTypes =
         {
             "image/jpeg", "image/png", "image/webp", "image/gif"
@@ -37,6 +34,7 @@ namespace RecipeSite.Controllers
         {
             var userId = _userManager.GetUserId(User);
             var myRecipes = await _context.Recipes
+                .AsNoTracking()
                 .Where(r => r.UserId == userId)
                 .OrderByDescending(r => r.CreatedAt)
                 .ToListAsync();
@@ -60,9 +58,8 @@ namespace RecipeSite.Controllers
             };
 
             _context.Recipes.Add(recipe);
-            await _context.SaveChangesAsync(); // после этого у рецепта появляется Id
+            await _context.SaveChangesAsync();
 
-            // Фото необязательное: сохраняем, только если файл подходит по размеру и типу
             if (image != null && image.Length > 0 && image.Length <= MaxImageBytes
                 && AllowedImageTypes.Contains(image.ContentType))
             {
@@ -91,49 +88,11 @@ namespace RecipeSite.Controllers
 
             if (recipe != null)
             {
-                // Фото из RecipeImages удалится само (каскадное удаление)
                 _context.Recipes.Remove(recipe);
                 await _context.SaveChangesAsync();
             }
 
             return RedirectToAction("MyRecipes");
-        }
-
-        // Переводит текст с русского на английский через бесплатный сервис LibreTranslate
-        private async Task<string> TranslateToEnglish(string text)
-        {
-            try
-            {
-                var requestBody = new
-                {
-                    q = text,
-                    source = "ru",
-                    target = "en",
-                    format = "text"
-                };
-
-                var json = JsonSerializer.Serialize(requestBody);
-                var content = new StringContent(json, Encoding.UTF8, "application/json");
-
-                using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-                var response = await _httpClient.PostAsync("https://libretranslate.de/translate", content, cts.Token);
-
-                if (!response.IsSuccessStatusCode)
-                {
-                    return string.Empty;
-                }
-
-                var responseBody = await response.Content.ReadAsStringAsync();
-                using var doc = JsonDocument.Parse(responseBody);
-                var translated = doc.RootElement.GetProperty("translatedText").GetString();
-
-                return translated ?? string.Empty;
-            }
-            catch
-            {
-                // Если переводчик недоступен или произошла ошибка — просто возвращаем пустую строку
-                return string.Empty;
-            }
         }
     }
 }

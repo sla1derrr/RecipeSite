@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using RecipeSite.Models;
+using RecipeSite.Services;
 
 namespace RecipeSite.Areas.Identity.Pages.Account.Manage
 {
@@ -13,13 +14,16 @@ namespace RecipeSite.Areas.Identity.Pages.Account.Manage
     {
         private readonly UserManager<ApplicationUser> _userManager;
         private readonly SignInManager<ApplicationUser> _signInManager;
+        private readonly SiteLocalizer _localizer;
 
         public IndexModel(
             UserManager<ApplicationUser> userManager,
-            SignInManager<ApplicationUser> signInManager)
+            SignInManager<ApplicationUser> signInManager,
+            SiteLocalizer localizer)
         {
             _userManager = userManager;
             _signInManager = signInManager;
+            _localizer = localizer;
         }
 
         [TempData]
@@ -80,7 +84,7 @@ namespace RecipeSite.Areas.Identity.Pages.Account.Manage
                 const long maxSizeBytes = 2 * 1024 * 1024;
                 if (UploadedAvatar.Length > maxSizeBytes)
                 {
-                    ModelState.AddModelError(string.Empty, "Файл слишком большой (максимум 2 МБ).");
+                    ModelState.AddModelError(string.Empty, _localizer["MR.FileTooLarge"]);
                     LoadFromUser(user);
                     return Page();
                 }
@@ -104,7 +108,7 @@ namespace RecipeSite.Areas.Identity.Pages.Account.Manage
             await _userManager.UpdateAsync(user);
             await _signInManager.RefreshSignInAsync(user);
 
-            StatusMessage = "Профиль успешно обновлен.";
+            StatusMessage = _localizer["Manage.ProfileUpdated"];
             return RedirectToPage();
         }
     }

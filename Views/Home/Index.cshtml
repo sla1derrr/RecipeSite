@@ -1,229 +1,371 @@
 ﻿@{
-    ViewData["Title"] = "Главная";
+    ViewData["Title"] = L["Home.Title"];
+    var quickCategories = ViewBag.QuickCategories as List<RecipeSite.Controllers.HomeCategory>
+                          ?? new List<RecipeSite.Controllers.HomeCategory>();
+    var daily = ViewBag.DailyMeal as RecipeSite.Services.MealDbMeal;
+    var dailyTitle = ViewBag.DailyMealTitle as string ?? daily?.Title;
+    var dailyCategory = ViewBag.DailyMealCategory as string;
+    var dailyArea = ViewBag.DailyMealArea as string;
+    var dailyIngCount = ViewBag.DailyIngredientCount as int? ?? 0;
+
+    var featuredDishes = ViewBag.FeaturedDishes as List<RecipeSite.Controllers.HomeDishCard>
+                         ?? new List<RecipeSite.Controllers.HomeDishCard>();
+
+    var friendState = ViewBag.FriendState as string ?? "guest";
+    var friendRecipe = ViewBag.FriendRecipe as RecipeSite.Models.Recipe;
+    var friendUser = ViewBag.FriendUser as RecipeSite.Models.ApplicationUser;
+    var isAuthenticated = User.Identity?.IsAuthenticated == true;
+    var myRecipesCount = ViewBag.MyRecipesCount as int? ?? 0;
+    var myListsCount = ViewBag.MyListsCount as int? ?? 0;
+    var myFriendsCount = ViewBag.MyFriendsCount as int? ?? 0;
 }
 
-<div class="container-fluid px-0">
+<!-- Compact, Actionable Culinary Hero with Live Search -->
+<section class="home-hero-wrap">
+    <div class="container">
+        <div class="home-hero-card">
+            <img src="https://images.unsplash.com/photo-1556910103-1c02745aae4d?auto=format&fit=crop&w=1600&q=80"
+                 alt="Foodify kitchen"
+                 class="home-hero-bg"
+                 fetchpriority="high"
+                 decoding="async" />
+            <div class="home-hero-scrim"></div>
+            <div class="home-hero-content">
+                <div class="home-hero-eyebrow anim-enter">
+                    <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M12 2v2"/><path d="M4.93 4.93l1.41 1.41"/><path d="M20 12h2"/><path d="M2 12h2"/><path d="M19.07 4.93l-1.41 1.41"/><path d="M6 17a6 6 0 0 1 12 0"/><path d="M3 17h18"/><path d="M5 21h14"/></svg>
+                    <span>@L["Home.HeroEyebrow"]</span>
+                </div>
 
-    <!-- Главный приветственный баннер с фото на фоне -->
-    <div class="home-hero mb-5 text-center">
-        <div class="home-hero-overlay">
-            <h1 class="display-5 fw-bold mb-3 text-white">Добро пожаловать в Foodify 🍳</h1>
-            <p class="lead mx-auto mb-0 text-white-50" style="max-width: 800px;">
-                Ваш личный кулинарный помощник. Мы создали платформу, чтобы избавить вас от хаоса в заметках и
-                закладках.
-                Храните, организуйте и готовьте с удовольствием.
-            </p>
+                <h1 class="home-hero-title anim-enter anim-delay-1">@L["Home.HeroTitle"]</h1>
+
+                <p class="home-hero-subtitle anim-enter anim-delay-2" style="margin-bottom: 1.4rem;">
+                    @L["Home.HeroSubtitle"]
+                </p>
+
+                <!-- Live Recipe Search right in the Hero -->
+                <form asp-controller="RecipeBook" asp-action="Index" method="get" class="hero-search-form anim-enter anim-delay-2">
+                    <svg class="icon" style="color: var(--ink-muted);" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                    <input type="text" name="search" placeholder="@L["Home.SearchPlaceholder"]" aria-label="@L["Home.SearchPlaceholder"]" />
+                    <button type="submit" class="btn-fd-primary btn-fd-sm px-3 py-2">@L["Home.SearchBtn"]</button>
+                </form>
+
+                <!-- Quick Jump Shortcuts -->
+                <div class="hero-quick-links anim-enter anim-delay-3">
+                    <a asp-controller="Wheel" asp-action="Index" class="hero-quick-chip">
+                        <svg class="icon icon-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v18"/><path d="M3 12h18"/></svg>
+                        <span>@L["Home.QuickActionWheel"]</span>
+                    </a>
+                    <a asp-controller="RecipeBook" asp-action="Index" asp-route-category="Простые домашние" class="hero-quick-chip">
+                        <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+                        <span>@L["Home.QuickActionSimple"]</span>
+                    </a>
+                    <a asp-controller="ShoppingList" asp-action="Index" class="hero-quick-chip">
+                        <svg class="icon icon-sm" viewBox="0 0 24 24"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>
+                        <span>@L["Home.QuickActionShopping"]</span>
+                    </a>
+                </div>
+            </div>
         </div>
     </div>
+</section>
 
-    <div class="container">
-        <div class="row">
+<!-- Quick Categories Strip -->
+@if (quickCategories.Any())
+{
+    <section class="container mt-4 pt-2" data-reveal>
+        <div class="mb-3">
+            <h2 class="h6 fw-bold mb-0 text-uppercase" style="font-family: var(--font-sans); letter-spacing: 0.08em; color: var(--ink-muted);">@L["Home.QuickCategories"]</h2>
+        </div>
 
-            <!-- Левая колонка: последний рецепт от друзей -->
-            <div class="col-lg-3 mb-4">
-                @{
-                    var friendState = ViewBag.FriendState as string ?? "guest";
-                    var friendRecipe = ViewBag.FriendRecipe as RecipeSite.Models.Recipe;
-                    var friendUser = ViewBag.FriendUser as RecipeSite.Models.ApplicationUser;
-                    var homeIcons = new Dictionary<string, string>
-                    {
-                        { "Завтраки", "🥞" }, { "Супы", "🍲" }, { "Вторые", "🍛" },
-                        { "Сладкое", "🍰" }, { "Закуски", "🥟" }, { "Салаты", "🥗" }
-                    };
-                }
-                <div class="card shadow-sm border-0 rounded-4 overflow-hidden sticky-top" style="top: 20px;">
-                    <div class="card-body p-3">
-                        <h6 class="fw-bold mb-3">👥 Новое у друзей</h6>
+        <div class="cat-strip">
+            <a asp-controller="RecipeBook" asp-action="Index" asp-route-category="Простые домашние" class="cat-pill">
+                <svg class="icon icon-sm" style="color: var(--accent);" viewBox="0 0 24 24"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+                <span>@L["RB.SimpleHomemade"]</span>
+            </a>
+            @foreach (var cat in quickCategories)
+            {
+                <a asp-controller="RecipeBook" asp-action="Index" asp-route-category="@cat.Key" class="cat-pill">
+                    <span>@cat.Title</span>
+                </a>
+            }
+            <a asp-controller="RecipeBook" asp-action="Index" class="cat-pill cat-pill--all">
+                <span>@L["Home.ViewAllCategories"]</span>
+                <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+            </a>
+        </div>
+    </section>
+}
 
-                        @if (friendState == "ok" && friendRecipe != null)
+<!-- Main Spotlight: Recipe of the Day + Your Kitchen / Friends -->
+<section class="container mt-5">
+    <div class="row g-4 align-items-stretch">
+        @if (daily != null)
+        {
+            <div class="col-lg-8" data-reveal>
+                <div class="daily-feature-card">
+                    <div class="daily-media">
+                        @if (!string.IsNullOrEmpty(daily.ImageUrl))
                         {
-                            var icon = homeIcons.TryGetValue(friendRecipe.Category, out var emoji) ? emoji : "🍽️";
-                            var author = friendUser?.UserName ?? "друг";
+                            <img src="@daily.ImageUrl" alt="@dailyTitle" loading="lazy" decoding="async" />
+                        }
+                        else
+                        {
+                            <div class="dish-cover-art">
+                                <svg class="icon" style="width:44px;height:44px;" viewBox="0 0 24 24"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>
+                            </div>
+                        }
+                    </div>
+                    <div class="daily-body">
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                            <span class="fd-pill-badge fd-pill-badge--gold">
+                                <svg class="icon icon-sm" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                                @L["Home.DailyBadge"]
+                            </span>
+                            @if (!string.IsNullOrEmpty(dailyCategory))
+                            {
+                                <span class="fd-pill-badge fd-pill-badge--neutral">@dailyCategory</span>
+                            }
+                            @if (!string.IsNullOrEmpty(dailyArea))
+                            {
+                                <span class="fd-pill-badge fd-pill-badge--sage">@dailyArea</span>
+                            }
+                        </div>
 
-                            <a asp-controller="Friends" asp-action="Profile" asp-route-userId="@friendRecipe.UserId"
-                               class="friend-recipe text-decoration-none text-dark d-block">
-                                @if (friendRecipe.HasImage)
-                                {
-                                    <img src="/recipe-image/@friendRecipe.Id" alt="@friendRecipe.Title" loading="lazy"
-                                         class="friend-recipe-img" />
-                                }
-                                else
-                                {
-                                    <div
-                                        class="friend-recipe-img d-flex align-items-center justify-content-center bg-light fs-1">
-                                        @icon</div>
-                                    }
-                                    <div class="pt-3">
-                                        <span
-                                        class="badge rounded-pill bg-light text-danger border px-2 py-1 mb-2 small">@friendRecipe.Category</span>
-                                        <div class="fw-bold mb-1">@friendRecipe.Title</div>
-                                        <div class="small text-muted">
-                                            Добавил(а): <span class="fw-semibold" style="color:#ff6b8b;">@author</span>
-                                        </div>
-                                        <div class="small text-muted">@friendRecipe.CreatedAt.ToString("dd.MM.yyyy")</div>
-                                    </div>
-                                </a>
-                                <a asp-controller="Friends" asp-action="Profile" asp-route-userId="@friendRecipe.UserId"
-                                   class="d-block text-center small fw-bold mt-3" style="color:#ff6b8b;">
-                                    Все рецепты @author →
-                                </a>
-                            }
-                        else if (friendState == "norecipes")
-                            {
-                                <p class="text-muted small mb-3">Друзья пока не добавили ни одного рецепта.</p>
-                                <a asp-controller="Friends" asp-action="Index" class="d-block text-center small fw-bold"
-                                   style="color:#ff6b8b;">Мои друзья →</a>
-                            }
-                            else if (friendState == "nofriends")
-                            {
-                                <p class="text-muted small mb-3">Добавьте друзей, и здесь появятся их новые рецепты.</p>
-                                <a asp-controller="Friends" asp-action="Search" class="feature-btn">Найти друзей →</a>
-                            }
-                            else
-                            {
-                                <p class="text-muted small mb-3">Войдите, чтобы видеть, что готовят ваши друзья.</p>
-                                <a asp-area="Identity" asp-page="/Account/Login" class="feature-btn">Войти →</a>
-                            }
+                        <h2 class="daily-title">@dailyTitle</h2>
+
+                        <p class="small mb-2" style="color: var(--ink-secondary);">@L["Home.DailyDesc"]</p>
+
+                        @if (dailyIngCount > 0)
+                        {
+                            <div class="small fw-semibold mb-4" style="color: var(--ink-muted);">
+                                @L.Format("Home.DailyIngredientsCount", dailyIngCount)
+                            </div>
+                        }
+
+                        <div class="d-flex flex-wrap gap-2 mt-auto">
+                            <a asp-controller="RecipeBook" asp-action="Details" asp-route-id="@("meal_" + daily.Id)" class="btn-fd-primary">
+                                <span>@L["Home.DailyCta"]</span>
+                                <svg class="icon icon-sm btn-arrow" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+                            </a>
+                            <form asp-controller="ShoppingList" asp-action="CreateFromMeal" method="post" class="m-0">
+                                <input type="hidden" name="mealId" value="@daily.Id" />
+                                <button type="submit" class="btn-fd-secondary">
+                                    <svg class="icon icon-sm" viewBox="0 0 24 24"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>
+                                    <span>@L["RB.AddToShopping"]</span>
+                                </button>
+                            </form>
                         </div>
                     </div>
                 </div>
+            </div>
+        }
 
-                <!-- Правая колонка: возможности сайта (список карточек друг под другом) -->
-                <div class="col-lg-9">
+        <div class="@(daily != null ? "col-lg-4" : "col-12")" data-reveal data-reveal-delay="80">
+            <div class="friend-spotlight-card">
+                @if (isAuthenticated)
+                {
+                    <div class="form-label-caps mb-2">@L["Home.MyKitchenTitle"]</div>
+                    <div class="kitchen-stats-grid">
+                        <a asp-controller="Recipes" asp-action="MyRecipes" class="kitchen-stat-tile">
+                            <span class="kitchen-stat-num">@myRecipesCount</span>
+                            <span class="kitchen-stat-label">@L["Home.MyRecipesCount"]</span>
+                        </a>
+                        <a asp-controller="ShoppingList" asp-action="Index" class="kitchen-stat-tile">
+                            <span class="kitchen-stat-num">@myListsCount</span>
+                            <span class="kitchen-stat-label">@L["Home.MyListsCount"]</span>
+                        </a>
+                        <a asp-controller="Friends" asp-action="Index" class="kitchen-stat-tile">
+                            <span class="kitchen-stat-num">@myFriendsCount</span>
+                            <span class="kitchen-stat-label">@L["Home.MyFriendsCount"]</span>
+                        </a>
+                    </div>
+                }
 
-                    <!-- Быстрые категории -->
-                    @{
-                        var quickCategories = ViewBag.QuickCategories as List<RecipeSite.Controllers.HomeCategory>
-                                              ?? new List<RecipeSite.Controllers.HomeCategory>();
-                    }
-                    @if (quickCategories.Any())
-                    {
-                        <h5 class="fw-bold mb-3">Быстрые категории</h5>
-                        <div class="category-chips mb-4">
-                            @foreach (var cat in quickCategories)
+                <div class="d-flex align-items-center justify-content-between mb-3">
+                    <h3 class="h6 fw-bold mb-0 d-flex align-items-center gap-2">
+                        <svg class="icon icon-sm" style="color: var(--accent);" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                        <span>@(isAuthenticated ? L["Home.FriendsTitle"] : L["Home.FriendsGuestTitle"])</span>
+                    </h3>
+                </div>
+
+                @if (friendState == "ok" && friendRecipe != null)
+                {
+                    var author = !string.IsNullOrWhiteSpace(friendUser?.FirstName) ? friendUser.FirstName : (friendUser?.UserName ?? L["Fr.Unnamed"]);
+                    <a asp-controller="Friends" asp-action="Profile" asp-route-userId="@friendRecipe.UserId" class="friend-spotlight-link d-block text-decoration-none">
+                        <div class="overflow-hidden rounded-3 mb-3">
+                            @if (friendRecipe.HasImage)
                             {
-                                <a href="@Url.Action("Index", "RecipeBook", new { category = cat.Key })" class="category-chip">
-                                    <span class="category-chip-emoji">@cat.Emoji</span>@cat.Title
-                                </a>
+                                <img src="/recipe-image/@friendRecipe.Id" alt="@friendRecipe.Title" loading="lazy" decoding="async" class="friend-spotlight-media" style="height:132px;" />
                             }
-                            <a href="@Url.Action("Index", "RecipeBook")" class="category-chip category-chip--all">Все →</a>
+                            else
+                            {
+                                <div class="dish-cover-art friend-spotlight-media" style="height:132px;">
+                                    <svg class="icon icon-lg" viewBox="0 0 24 24"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+                                </div>
+                            }
                         </div>
-                    }
 
-                    <h5 class="fw-bold mb-3">Что можно делать на сайте</h5>
+                        <span class="fd-pill-badge mb-2">@L.Category(friendRecipe.Category)</span>
+                        <div class="fw-bold mb-1" style="color: var(--ink-primary); font-size: 1rem;">@friendRecipe.Title</div>
+                        <div class="small" style="color: var(--ink-muted);">
+                            @L["Home.FriendsAddedBy"]: <strong style="color: var(--ink-primary);">@author</strong> · @friendRecipe.CreatedAt.ToString("dd.MM.yyyy")
+                        </div>
+                    </a>
 
-                    <div class="feature-list">
-
-                        <div class="feature-card feature-card--pink">
-                            <div class="feature-icon">🍱</div>
-                            <div class="feature-body">
-                                <h6 class="fw-bold mb-1">Удобные разделы блюд</h6>
-                                <p class="text-muted small mb-0">Супы, вторые блюда, десерты и многое другое — всё разложено
-                                    по полочкам для быстрого поиска.</p>
-                                </div>
-                                <a href="@Url.Action("Index", "RecipeBook")" class="feature-btn">Открыть книгу рецептов →</a>
+                    <div class="mt-auto pt-3">
+                        <a asp-controller="Friends" asp-action="Profile" asp-route-userId="@friendRecipe.UserId" class="btn-fd-secondary btn-fd-sm w-100">
+                            <span>@L.Format("Home.FriendsAllBy", author)</span>
+                            <svg class="icon icon-sm btn-arrow" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+                        </a>
+                    </div>
+                }
+                else if (friendState == "norecipes")
+                {
+                    <div class="my-auto py-2">
+                        <p class="small mb-3" style="color: var(--ink-secondary);">@L["Home.FriendsNoRecipes"]</p>
+                        <a asp-controller="Friends" asp-action="Index" class="btn-fd-secondary btn-fd-sm">
+                            <span>@L["Home.FriendsMyFriends"]</span>
+                            <svg class="icon icon-sm btn-arrow" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+                        </a>
+                    </div>
+                }
+                else if (friendState == "nofriends")
+                {
+                    <div class="my-auto py-2">
+                        <p class="small mb-3" style="color: var(--ink-secondary);">@L["Home.FriendsNoFriends"]</p>
+                        <a asp-controller="Friends" asp-action="Search" class="btn-fd-primary btn-fd-sm">
+                            <span>@L["Home.FriendsFind"]</span>
+                            <svg class="icon icon-sm btn-arrow" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+                        </a>
+                    </div>
+                }
+                else
+                {
+                    <div class="d-flex flex-column flex-grow-1 justify-content-between pt-1">
+                        <div>
+                            <div class="feature-icon-box feature-icon-box--sage mb-3">
+                                <svg class="icon" viewBox="0 0 24 24"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
                             </div>
+                            <p class="small mb-3" style="color: var(--ink-secondary); line-height: 1.65;">@L["Home.FriendsGuest"]</p>
 
-                            <div class="feature-card feature-card--orange">
-                                <div class="feature-icon">📱</div>
-                                <div class="feature-body">
-                                    <h6 class="fw-bold mb-1">Сохраняй из соцсетей</h6>
-                                    <p class="text-muted small mb-0">Увидели крутой рецепт в TikTok или Instagram? Просто
-                                        вставьте ссылку, и мы сохраним его к вам в книгу.</p>
-                                    </div>
-                                    <a href="@Url.Action("MyRecipes", "Recipes")" class="feature-btn">Перейти в мои рецепты →</a>
-                                </div>
+                            <ul class="list-unstyled d-flex flex-column gap-2 mb-4 small" style="color: var(--ink-primary);">
+                                <li class="d-flex align-items-center gap-2">
+                                    <svg class="icon icon-sm" style="color: var(--sage);" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+                                    <span>@L["Nav.MyRecipes"]</span>
+                                </li>
+                                <li class="d-flex align-items-center gap-2">
+                                    <svg class="icon icon-sm" style="color: var(--sage);" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+                                    <span>@L["Nav.ShoppingList"]</span>
+                                </li>
+                                <li class="d-flex align-items-center gap-2">
+                                    <svg class="icon icon-sm" style="color: var(--sage);" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+                                    <span>@L["Nav.Friends"]</span>
+                                </li>
+                            </ul>
+                        </div>
 
-                                <div class="feature-card feature-card--purple">
-                                    <div class="feature-icon">🎡</div>
-                                    <div class="feature-body">
-                                        <h6 class="fw-bold mb-1">Что приготовить?</h6>
-                                        <p class="text-muted small mb-0">Не знаешь, что готовить сегодня? Крути колесо — оно выберет
-                                            блюдо из твоих рецептов или каталога.</p>
-                                        </div>
-                                        <a href="@Url.Action("Index", "Wheel")" class="feature-btn">Крутить колесо →</a>
-                                    </div>
+                        <div class="d-flex flex-wrap gap-2 mt-auto">
+                            <a asp-area="Identity" asp-page="/Account/Login" class="btn-fd-primary btn-fd-sm flex-fill">@L["Nav.Login"]</a>
+                            <a asp-area="Identity" asp-page="/Account/Register" class="btn-fd-secondary btn-fd-sm flex-fill">@L["Nav.Register"]</a>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</section>
 
-                                    <div class="feature-card feature-card--yellow">
-                                        <div class="feature-icon">✨</div>
-                                        <div class="feature-body">
-                                            <h6 class="fw-bold mb-1">Своя картинка</h6>
-                                            <p class="text-muted small mb-0">Добавьте фото блюда в вашей книге рецептов с Tik-Tok или
-                                                Reels, чтобы было легче определить что это за блюдо.</p>
-                                            </div>
-                                            <a asp-controller="Recipes" asp-action="MyRecipes" class="feature-btn">Добавить рецепт →</a>
-                                        </div>
+<!-- Real Curated Dishes Grid (Replaces filler landing blocks with appetizing real recipes) -->
+@if (featuredDishes.Any())
+{
+    <section class="container mt-5 pt-2">
+        <div class="d-flex flex-wrap align-items-end justify-content-between gap-2 mb-4" data-reveal>
+            <div>
+                <div class="eyebrow mb-2">@L["Home.CuratedEyebrow"]</div>
+                <h2 class="fd-page-title mb-0">@L["Home.CuratedHeading"]</h2>
+            </div>
+            <a asp-controller="RecipeBook" asp-action="Index" class="btn-fd-secondary btn-fd-sm">
+                <span>@L["Home.CuratedMore"]</span>
+                <svg class="icon icon-sm btn-arrow" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+            </a>
+        </div>
 
-                                        <div class="feature-card feature-card--green">
-                                            <div class="feature-icon">🛒</div>
-                                            <div class="feature-body">
-                                                <h6 class="fw-bold mb-1">Авто-список покупок</h6>
-                                                <p class="text-muted small mb-0">Добавьте блюда в план на неделю, и Foodify сам соберет все
-                                                    нужные ингредиенты в удобный список для магазина.</p>
-                                                </div>
-                                                <a asp-controller="ShoppingList" asp-action="Index" class="feature-btn">Составить список →</a>
-                                            </div>
+        <div class="row g-4">
+            @{ int cardIdx = 0; }
+            @foreach (var dish in featuredDishes)
+            {
+                var delay = (cardIdx % 3) * 65;
+                cardIdx++;
+                <div class="col-sm-6 col-lg-4" data-reveal data-reveal-delay="@delay">
+                    <a asp-controller="RecipeBook" asp-action="Details" asp-route-id="@dish.Id" class="recipe-editorial-card text-decoration-none">
+                        <div class="recipe-card-thumb">
+                            <img src="@dish.ImageUrl" alt="@dish.Title" loading="lazy" decoding="async" />
+                            @if (!string.IsNullOrEmpty(dish.Category))
+                            {
+                                <span class="recipe-card-badge">@dish.Category</span>
+                            }
+                        </div>
+                        <div class="recipe-card-body">
+                            <h3 class="recipe-card-title">@dish.Title</h3>
+                        </div>
+                    </a>
+                </div>
+            }
+        </div>
+    </section>
+}
 
-                                            <div class="feature-card feature-card--blue feature-card--soon">
-                                                <div class="feature-icon">🥑</div>
-                                                <div class="feature-body">
-                                                    <h6 class="fw-bold mb-1">Холодильник <span class="soon-badge">Скоро</span></h6>
-                                                    <p class="text-muted small mb-0">Впишите продукты, которые у вас сейчас есть, и мы
-                                                        подскажем, какое блюдо из них можно приготовить прямо сейчас.</p>
-                                                    </div>
-                                                    <span class="feature-btn feature-btn--disabled">В разработке</span>
-                                                </div>
+<!-- Compact Signature Tools: Dinner Wheel + Personal Cookbook & Smart Shopping -->
+<section class="container mt-5 pt-2">
+    <div class="row g-4 align-items-stretch">
+        <div class="col-lg-6" data-reveal>
+            <div class="utility-banner-card utility-banner-card--wheel">
+                <div class="mini-wheel-ornament" aria-hidden="true"></div>
+                <div style="position: relative; z-index: 2;">
+                    <div class="eyebrow mb-2" style="color: #F2A07B;">@L["Home.WheelCardEyebrow"]</div>
+                    <h2 class="h3 mb-2" style="color: #FAF7F2;">@L["Home.WheelCardTitle"]</h2>
+                    <p class="small mb-4" style="color: rgba(250, 247, 242, 0.78); max-width: 410px;">
+                        @L["Home.WheelCardDesc"]
+                    </p>
+                </div>
+                <div style="position: relative; z-index: 2;">
+                    <a asp-controller="Wheel" asp-action="Index" class="btn-fd-primary">
+                        <svg class="icon icon-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v18"/><path d="M3 12h18"/></svg>
+                        <span>@L["Home.WheelCardBtn"]</span>
+                        <svg class="icon icon-sm btn-arrow" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+                    </a>
+                </div>
+            </div>
+        </div>
 
-                                            </div>
-                                        </div>
-                                    </div>
+        <div class="col-lg-6" data-reveal data-reveal-delay="80">
+            <div class="utility-banner-card utility-banner-card--toolkit">
+                <div>
+                    <div class="eyebrow mb-2">@L["Home.ToolkitEyebrow"]</div>
+                    <h2 class="h3 mb-2">@L["Home.ToolkitTitle"]</h2>
+                    <p class="small mb-4" style="color: var(--ink-secondary); max-width: 440px;">
+                        @L["Home.ToolkitDesc"]
+                    </p>
+                </div>
 
+                <div>
+                    <div class="d-flex flex-wrap gap-2">
+                        <a asp-controller="Recipes" asp-action="MyRecipes" class="btn-fd-primary">
+                            <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+                            <span>@L["Home.ToolkitRecipesBtn"]</span>
+                        </a>
+                        <a asp-controller="ShoppingList" asp-action="Index" class="btn-fd-secondary">
+                            <svg class="icon icon-sm" viewBox="0 0 24 24"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>
+                            <span>@L["Home.ToolkitListBtn"]</span>
+                        </a>
+                    </div>
 
-                                    <!-- ===== Блок "Как это работает" ===== -->
-                                    <div class="how-it-works my-5 py-4">
-                                        <h5 class="fw-bold text-center mb-4">Как это работает</h5>
-                                        <div class="row g-4">
-                                            <div class="col-md-4 text-center">
-                                                <div class="how-step-badge mx-auto mb-3">1</div>
-                                                <h6 class="fw-bold">Находите рецепт</h6>
-                                                <p class="text-muted small px-lg-4">В книге рецептов, у себя в соцсетях или просто крутите колесо,
-                                                    если не знаете, что готовить.</p>
-                                                </div>
-                                                <div class="col-md-4 text-center">
-                                                    <div class="how-step-badge mx-auto mb-3">2</div>
-                                                    <h6 class="fw-bold">Сохраняете к себе</h6>
-                                                    <p class="text-muted small px-lg-4">Рецепт попадает в вашу личную книгу — больше никаких потерянных
-                                                        заметок и закладок.</p>
-                                                    </div>
-                                                    <div class="col-md-4 text-center">
-                                                        <div class="how-step-badge mx-auto mb-3">3</div>
-                                                        <h6 class="fw-bold">Готовите с удовольствием</h6>
-                                                        <p class="text-muted small px-lg-4">Открываете рецепт в любой момент — ингредиенты, шаги и всё
-                                                            нужное всегда под рукой.</p>
-                                                        </div>
-                                                    </div>
-                                                </div>
-
-                                                <!-- ===== Рецепт дня ===== -->
-                                                @{
-                                                    var daily = ViewBag.DailyMeal as RecipeSite.Services.MealDbMeal;
-                                                }
-                                                @if (daily != null)
-                                                {
-                                                    <div class="daily-recipe my-5">
-                                                        @if (!string.IsNullOrEmpty(daily.ImageUrl))
-                                                        {
-                                                            <img src="@daily.ImageUrl" alt="@daily.Title" loading="lazy" class="daily-recipe-img" />
-                                                        }
-                                                        <div class="daily-recipe-body">
-                                                            <div class="daily-recipe-label">🍽️ Рецепт дня</div>
-                                                            <h4 class="fw-bold mb-2">@daily.Title</h4>
-                                                            <p class="text-muted mb-3">Попробуйте приготовить это блюдо сегодня. Завтра здесь будет новое.</p>
-                                                            <a asp-controller="RecipeBook" asp-action="Details" asp-route-id="@("meal_" + daily.Id)"
-                                                               class="feature-btn">Смотреть рецепт →</a>
-                                                        </div>
-                                                    </div>
-                                                }
-
-                                            </div>
-                                        </div>
+                    <div class="soon-inline-note">
+                        <span class="fd-pill-badge fd-pill-badge--neutral" style="padding: 2px 9px; font-size: 0.7rem;">@L["Home.SoonBadge"]</span>
+                        <span>@L["Home.ToolkitSoonNote"]</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>

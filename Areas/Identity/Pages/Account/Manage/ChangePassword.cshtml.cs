@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using RecipeSite.Models;
+using RecipeSite.Services;
 
 namespace RecipeSite.Areas.Identity.Pages.Account.Manage
 {
@@ -11,11 +12,13 @@ namespace RecipeSite.Areas.Identity.Pages.Account.Manage
     {
         private readonly UserManager<ApplicationUser> _userManager;
         private readonly SignInManager<ApplicationUser> _signInManager;
+        private readonly SiteLocalizer _localizer;
 
-        public ChangePasswordModel(UserManager<ApplicationUser> userManager, SignInManager<ApplicationUser> signInManager)
+        public ChangePasswordModel(UserManager<ApplicationUser> userManager, SignInManager<ApplicationUser> signInManager, SiteLocalizer localizer)
         {
             _userManager = userManager;
             _signInManager = signInManager;
+            _localizer = localizer;
         }
 
         [BindProperty]
@@ -60,7 +63,7 @@ namespace RecipeSite.Areas.Identity.Pages.Account.Manage
             }
 
             await _signInManager.RefreshSignInAsync(user);
-            StatusMessage = "Ваш пароль успешно изменен.";
+            StatusMessage = _localizer["Manage.PasswordUpdated"];
             return RedirectToPage();
         }
     }

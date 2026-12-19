@@ -10,140 +10,219 @@
     {
         var myId = UserManager.GetUserId(User);
         pendingFriendRequests = await Db.Friendships
+            .AsNoTracking()
             .CountAsync(f => f.AddresseeId == myId && f.Status == FriendshipStatus.Pending);
+    }
+
+    var currentController = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
+    var currentAction = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
+    var returnUrl = $"{Context.Request.Path}{Context.Request.QueryString}";
+    var currentLang = L.Lang;
+    var ogImageUrl = $"{Context.Request.Scheme}://{Context.Request.Host}/logo.png";
+
+    string NavClass(string ctrl, string? action = null)
+    {
+        var match = string.Equals(currentController, ctrl, StringComparison.OrdinalIgnoreCase) &&
+                    (action == null || string.Equals(currentAction, action, StringComparison.OrdinalIgnoreCase));
+        return match ? "nav-link is-active" : "nav-link";
     }
 }
 <!DOCTYPE html>
-<html lang="en">
-
+<html lang="@currentLang">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@ViewData["Title"] - Foodify</title>
-    <script type="importmap"></script> 
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <title>@ViewData["Title"] — Foodify</title>
+    <meta name="description" content="@L["Brand.FooterDesc"]" />
+    <meta property="og:title" content="@ViewData["Title"] — Foodify" />
+    <meta property="og:description" content="@L["Brand.FooterDesc"]" />
+    <meta property="og:image" content="@ogImageUrl" />
+    <meta name="theme-color" content="#FAF7F2" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,600&display=swap" rel="stylesheet" />
+
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/RecipeSite.styles.css" asp-append-version="true" />
-    <link rel="icon" type="image/x-icon" href="~/favicon.ico?v=2" />
+    <link rel="icon" type="image/svg+xml" href="~/favicon.svg" />
+    <link rel="alternate icon" type="image/png" href="~/logo.png" />
     <link rel="apple-touch-icon" href="~/logo.png" />
 </head>
-
 <body>
-    <!-- Скрытый оригинальный виджет Google Translate -->
-    <div id="google_translate_element" style="display:none;"></div>
+    <header id="siteHeader" class="site-header">
+        <nav class="navbar navbar-expand-xl site-nav">
+            <div class="container-xxl">
+                <a class="brand-link me-2" asp-area="" asp-controller="Home" asp-action="Index" aria-label="Foodify">
+                    <img src="~/images/logo.svg" alt="Foodify" class="brand-mark" width="36" height="36" />
+                    <span class="brand-wordmark">Foodify</span>
+                </a>
 
-    <!-- Наш красивый кастомный переключатель (Dropup - открывается вверх) -->
-    <div class="dropdown dropup" style="position:fixed; bottom:20px; right:20px; z-index:1000;">
-        <button class="btn btn-primary rounded-pill dropdown-toggle px-3 shadow"
-                style="background-color: #ff6b8b; border: none;" type="button" data-bs-toggle="dropdown"
-                aria-expanded="false">
-            🌍 Язык
-        </button>
-        <ul class="dropdown-menu border-0 shadow-sm mb-2">
-            <li><a class="dropdown-item custom-lang-btn" href="#" data-lang="ru">Русский</a></li>
-            <li><a class="dropdown-item custom-lang-btn" href="#" data-lang="en">English</a></li>
-            <li><a class="dropdown-item custom-lang-btn" href="#" data-lang="pl">Polski</a></li>
-            <li><a class="dropdown-item custom-lang-btn" href="#" data-lang="uk">Українська</a></li>
-        </ul>
-    </div>
+                <div class="d-flex align-items-center gap-2 d-xl-none">
+                    <div class="dropdown">
+                        <button class="lang-toggle-btn" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="@L["Footer.Language"]">
+                            <svg class="icon icon-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+                            <span>@L.LangCode(currentLang)</span>
+                        </button>
+                        <ul class="dropdown-menu dropdown-menu-end">
+                            @foreach (var code in SiteLocalizer.SupportedLanguages)
+                            {
+                                <li>
+                                    <a class="dropdown-item @(code == currentLang ? "is-selected" : "")"
+                                       asp-area="" asp-controller="Culture" asp-action="SetLanguage"
+                                       asp-route-culture="@code" asp-route-returnUrl="@returnUrl">
+                                        <span>@L.LangName(code)</span>
+                                        <span class="small opacity-75">@L.LangCode(code)</span>
+                                    </a>
+                                </li>
+                            }
+                        </ul>
+                    </div>
 
-    <script type="text/javascript">
-        function googleTranslateElementInit() {
-        new google.translate.TranslateElement({
-        pageLanguage: 'ru',
-        includedLanguages: 'ru,en,pl,uk',
-        autoDisplay: false
-        }, 'google_translate_element');
-        }
+                    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNavCollapse"
+                            aria-controls="mainNavCollapse" aria-expanded="false" aria-label="@L["Nav.ToggleMenu"]">
+                        <svg class="icon" viewBox="0 0 24 24"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
+                    </button>
+                </div>
 
-        // Скрипт, который передает выбор из нашего красивого меню в скрытый гугл-переводчик
-        document.addEventListener("click", function (e) {
-        if (e.target.classList.contains("custom-lang-btn")) {
-        e.preventDefault();
-        let lang = e.target.getAttribute("data-lang");
-        let gtSelect = document.querySelector(".goog-te-combo");
-        if (gtSelect) {
-        gtSelect.value = lang;
-        gtSelect.dispatchEvent(new Event("change"));
-        }
-        }
-        });
-    </script>
-    <script type="text/javascript"
-            src="https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit"></script>
-
-    <header>
-        <nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-light bg-white border-bottom box-shadow mb-3">
-            <div class="container-fluid">
-                <a class="navbar-brand" asp-area="" asp-controller="Home" asp-action="Index">🍳 Foodify</a>
-                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse"
-                        aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
-                    <span class="navbar-toggler-icon"></span>
-                </button>
-                <div class="navbar-collapse collapse d-sm-inline-flex justify-content-between">
-                    <ul class="navbar-nav flex-grow-1">
+                <div class="collapse navbar-collapse" id="mainNavCollapse">
+                    <ul class="navbar-nav nav-links-group mx-xl-auto">
                         <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Home"
-                               asp-action="Index">Главная</a>
+                            <a class="@NavClass("Home", "Index")" asp-area="" asp-controller="Home" asp-action="Index">@L["Nav.Home"]</a>
                         </li>
                         <li class="nav-item">
-                            <a class="nav-link text-dark" asp-controller="RecipeBook" asp-action="Index">Книга рецептов</a>
+                            <a class="@NavClass("RecipeBook")" asp-area="" asp-controller="RecipeBook" asp-action="Index">@L["Nav.RecipeBook"]</a>
                         </li>
                         <li class="nav-item">
-                            <a class="nav-link text-dark" asp-controller="Recipes" asp-action="MyRecipes">Мои рецепты</a>
+                            <a class="@NavClass("Recipes")" asp-area="" asp-controller="Recipes" asp-action="MyRecipes">@L["Nav.MyRecipes"]</a>
                         </li>
                         <li class="nav-item">
-                            <a class="nav-link text-dark" asp-controller="Wheel" asp-action="Index">Что приготовить?</a>
+                            <a class="@NavClass("Wheel")" asp-area="" asp-controller="Wheel" asp-action="Index">@L["Nav.Wheel"]</a>
                         </li>
                         <li class="nav-item">
-                             <a class="nav-link text-dark" asp-controller="ShoppingList" asp-action="Index">Список продуктов</a>
+                            <a class="@NavClass("ShoppingList")" asp-area="" asp-controller="ShoppingList" asp-action="Index">@L["Nav.ShoppingList"]</a>
                         </li>
                         <li class="nav-item">
-                            <a class="nav-link text-dark" asp-controller="Friends" asp-action="Index">
-                                Друзья
+                            <a class="@NavClass("Friends")" asp-area="" asp-controller="Friends" asp-action="Index">
+                                <span>@L["Nav.Friends"]</span>
                                 @if (pendingFriendRequests > 0)
                                 {
-                                    <span class="badge rounded-pill bg-danger ms-1" style="font-size:.7rem;">@pendingFriendRequests</span>
+                                    <span class="nav-badge-count">@pendingFriendRequests</span>
                                 }
                             </a>
                         </li>
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Home"
-                               asp-action="Privacy">Конфиденциальность</a>
-                        </li>
                     </ul>
-                    <partial name="_LoginPartial" />
+
+                    <div class="d-flex align-items-center gap-2 ms-xl-2 flex-shrink-0">
+                        <div class="dropdown d-none d-xl-block">
+                            <button class="lang-toggle-btn" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="@L["Footer.Language"]">
+                                <svg class="icon icon-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+                                <span>@L.LangCode(currentLang)</span>
+                            </button>
+                            <ul class="dropdown-menu dropdown-menu-end">
+                                @foreach (var code in SiteLocalizer.SupportedLanguages)
+                                {
+                                    <li>
+                                        <a class="dropdown-item @(code == currentLang ? "is-selected" : "")"
+                                           asp-area="" asp-controller="Culture" asp-action="SetLanguage"
+                                           asp-route-culture="@code" asp-route-returnUrl="@returnUrl">
+                                            <span>@L.LangName(code)</span>
+                                            <span class="small opacity-75">@L.LangCode(code)</span>
+                                        </a>
+                                    </li>
+                                }
+                            </ul>
+                        </div>
+
+                        <partial name="_LoginPartial" />
+                    </div>
                 </div>
             </div>
         </nav>
     </header>
-    <div class="container">
-        <main role="main" class="pb-3">
-            @if (pendingFriendRequests > 0
-                 && ViewContext.RouteData.Values["controller"]?.ToString() == "Home"
-                 && ViewContext.RouteData.Values["action"]?.ToString() == "Index")
-            {
-                <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 p-3 mb-3 rounded-4 shadow-sm bg-white">
-                    <span class="fw-bold">🔔 Вас хотят добавить в друзья <span class="badge rounded-pill bg-danger ms-1">@pendingFriendRequests</span></span>
-                    <a asp-controller="Friends" asp-action="Index" class="btn btn-sm text-white fw-bold rounded-3" style="background-color:#ff6b8b;border:none;">Посмотреть</a>
+
+    <main role="main">
+        @if (pendingFriendRequests > 0
+             && string.Equals(currentController, "Home", StringComparison.OrdinalIgnoreCase)
+             && string.Equals(currentAction, "Index", StringComparison.OrdinalIgnoreCase))
+        {
+            <div class="container">
+                <div class="friend-alert-bar anim-enter">
+                    <div class="d-flex align-items-center gap-2 fw-bold">
+                        <span class="fd-pill-badge">
+                            <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+                            @pendingFriendRequests
+                        </span>
+                        <span>@L["Nav.PendingFriendsBanner"]</span>
+                    </div>
+                    <a asp-area="" asp-controller="Friends" asp-action="Index" class="btn-fd-primary btn-fd-sm">
+                        @L["Nav.ViewRequests"]
+                        <svg class="icon icon-sm btn-arrow" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+                    </a>
                 </div>
-            }
-            @RenderBody()
-        </main>
-    </div>
+            </div>
+        }
+
+        @RenderBody()
+    </main>
+
+    <footer class="site-footer">
+        <div class="container">
+            <div class="row g-4 pb-4">
+                <div class="col-lg-5">
+                    <a class="brand-link mb-3" asp-area="" asp-controller="Home" asp-action="Index">
+                        <img src="~/images/logo.svg" alt="Foodify" class="brand-mark" width="34" height="34" />
+                        <span class="brand-wordmark">Foodify</span>
+                    </a>
+                    <p class="small mb-0" style="max-width: 360px; color: var(--ink-secondary);">
+                        @L["Brand.FooterDesc"]
+                    </p>
+                </div>
+
+                <div class="col-6 col-lg-2">
+                    <div class="footer-heading">@L["Footer.Explore"]</div>
+                    <ul class="footer-link-list">
+                        <li><a asp-area="" asp-controller="RecipeBook" asp-action="Index">@L["Nav.RecipeBook"]</a></li>
+                        <li><a asp-area="" asp-controller="Recipes" asp-action="MyRecipes">@L["Nav.MyRecipes"]</a></li>
+                        <li><a asp-area="" asp-controller="Wheel" asp-action="Index">@L["Nav.Wheel"]</a></li>
+                        <li><a asp-area="" asp-controller="ShoppingList" asp-action="Index">@L["Nav.ShoppingList"]</a></li>
+                    </ul>
+                </div>
+
+                <div class="col-6 col-lg-2">
+                    <div class="footer-heading">@L["Footer.Account"]</div>
+                    <ul class="footer-link-list">
+                        <li><a asp-area="" asp-controller="Friends" asp-action="Index">@L["Nav.Friends"]</a></li>
+                        <li><a asp-area="Identity" asp-page="/Account/Manage/Index">@L["Nav.Profile"]</a></li>
+                        <li><a asp-area="" asp-controller="Home" asp-action="Privacy">@L["Nav.Privacy"]</a></li>
+                    </ul>
+                </div>
+
+                <div class="col-lg-3">
+                    <div class="footer-heading">@L["Footer.Language"]</div>
+                    <div class="footer-lang-pills">
+                        @foreach (var code in SiteLocalizer.SupportedLanguages)
+                        {
+                            <a class="footer-lang-pill @(code == currentLang ? "is-active" : "")"
+                               asp-area="" asp-controller="Culture" asp-action="SetLanguage"
+                               asp-route-culture="@code" asp-route-returnUrl="@returnUrl">
+                                @L.LangName(code)
+                            </a>
+                        }
+                    </div>
+                </div>
+            </div>
+
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pt-3 border-top" style="border-color: var(--border-subtle) !important; font-size: 0.82rem; color: var(--ink-muted);">
+                <span>© @DateTime.UtcNow.Year Foodify — @L["Brand.Tagline"]</span>
+                <span>@L["Footer.Rights"]</span>
+            </div>
+        </div>
+    </footer>
+
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
-<style>
-    /* Отключаем дефолтные браузерные тултипы при наведении */
-    a, button {
-        -webkit-touch-callout: none;
-    }
-</style>
-
 </html>

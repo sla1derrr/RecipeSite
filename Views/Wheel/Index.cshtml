@@ -1,84 +1,111 @@
 @{
-    ViewData["Title"] = "Что приготовить?";
+    ViewData["Title"] = L["Wheel.Title"];
     var categories = ViewBag.Categories as List<string> ?? new List<string>();
     var isLoggedIn = ViewBag.IsLoggedIn as bool? ?? false;
     var hasOwnRecipes = ViewBag.HasOwnRecipes as bool? ?? false;
 }
 
-<div class="container mt-4 mb-5">
+<div class="container pb-5">
     <div class="row justify-content-center">
         <div class="col-lg-8">
-            
-            <!-- Главная карточка-обертка в стиле Foodify -->
-            <div class="card shadow border-0 rounded-4 p-4 p-md-5 bg-white">
-                
-                <h3 class="fw-bold mb-2 text-dark">Что приготовить? 🎡</h3>
-                <p class="text-muted mb-4 small">Выбери, откуда брать варианты, и крути колесо — оно само решит, что готовить сегодня.</p>
+            <div class="fd-page-header anim-enter">
+                <div class="eyebrow mb-2">Foodify</div>
+                <h1 class="fd-page-title">@L["Wheel.Title"]</h1>
+                <p class="fd-page-subtitle">@L["Wheel.Subtitle"]</p>
+            </div>
 
+            <div class="fd-surface p-4 p-md-5 anim-enter anim-delay-1">
                 @if (TempData["WheelError"] != null)
                 {
-                    <div class="alert alert-warning rounded-3 border-0 shadow-sm">@TempData["WheelError"]</div>
+                    <div class="alert border-0 rounded-3 mb-4 small fw-semibold" style="background: var(--gold-soft); color: var(--ink-primary);">
+                        @TempData["WheelError"]
+                    </div>
                 }
 
                 <form asp-controller="Wheel" asp-action="Spin" method="post">
                     @if (isLoggedIn)
                     {
-                        <div class="form-check mb-3 p-3 rounded-3 bg-light border">
-                            <input class="form-check-input mt-1" type="checkbox" name="sources" value="own" id="sourceOwn"
+                        <label class="wheel-source-chip mb-4 p-3 @(hasOwnRecipes ? "" : "opacity-75")" for="sourceOwn">
+                            <input class="form-check-input m-0" type="checkbox" name="sources" value="own" id="sourceOwn"
                                    @(hasOwnRecipes ? "checked" : "") disabled="@(!hasOwnRecipes)" />
-                            <label class="form-check-label fw-bold text-dark ms-2" for="sourceOwn">
-                                📱 Мои рецепты (из TikTok/Instagram)
-                            </label>
-                            @if (!hasOwnRecipes)
-                            {
-                                <div class="small text-muted mt-1 ms-4">У тебя пока нет добавленных рецептов</div>
-                            }
-                        </div>
-                        <hr class="my-4 opacity-25" />
+                            <div>
+                                <div class="fw-bold">@L["Wheel.MyRecipesOption"]</div>
+                                <div class="small fw-normal" style="color: var(--ink-muted);">
+                                    @(hasOwnRecipes ? L["Wheel.MyRecipesSub"] : L["Wheel.NoOwnRecipes"])
+                                </div>
+                            </div>
+                        </label>
                     }
                     else
                     {
-                        <div class="p-3 rounded-3 bg-light border mb-4">
-                            <p class="small text-muted mb-0">
-                                🔒 <a asp-area="Identity" asp-page="/Account/Login" class="text-decoration-none fw-bold" style="color: #ff6b8b;">Войди в аккаунт</a>, чтобы добавить свои рецепты как источник для колеса.
+                        <div class="fd-surface-subtle p-3 mb-4 d-flex align-items-center gap-3">
+                            <div class="feature-icon-box mb-0" style="width:38px;height:38px;border-radius:10px;">
+                                <svg class="icon icon-sm" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                            </div>
+                            <p class="small mb-0" style="color: var(--ink-secondary);">
+                                <a asp-area="Identity" asp-page="/Account/Login" class="fw-bold">@L["Wheel.LoginPrompt"]</a>@L["Wheel.LoginPromptTail"]
                             </p>
                         </div>
                     }
 
-                    <label class="form-label fw-bold text-dark mb-3">🌍 Категории мировых рецептов</label>
+                    @{
+                        var simpleCount = ViewBag.SimpleCount as int? ?? 160;
+                    }
+                    <label class="wheel-source-chip mb-4 p-3" for="sourceSimple">
+                        <input class="form-check-input m-0" type="checkbox" name="sources" value="simple" id="sourceSimple" />
+                        <div>
+                            <div class="fw-bold">@L.Format("Wheel.SimpleOption", simpleCount)</div>
+                            <div class="small fw-normal" style="color: var(--ink-muted);">@L["Wheel.SimpleSub"]</div>
+                        </div>
+                    </label>
+
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                        <span class="form-label-caps mb-0">@L["Wheel.WorldCategories"]</span>
+                        <div class="d-flex gap-2">
+                            <button type="button" id="wheelSelectAll" class="btn-fd-ghost btn-fd-sm">@L["Wheel.SelectAll"]</button>
+                            <button type="button" id="wheelClearAll" class="btn-fd-ghost btn-fd-sm">@L["Wheel.ClearAll"]</button>
+                        </div>
+                    </div>
+
                     <div class="row g-2 mb-4">
                         @foreach (var cat in categories)
                         {
-                            <div class="col-md-6">
-                                <div class="form-check p-2 rounded-3 bg-light border h-100 d-flex align-items-center">
-                                    <input class="form-check-input ms-1 me-2" type="checkbox" name="sources" value="@cat" id="cat_@cat" />
-                                    <label class="form-check-label text-secondary small fw-bold" for="cat_@cat">@cat</label>
-                                </div>
+                            <div class="col-sm-6">
+                                <label class="wheel-source-chip h-100" for="cat_@cat">
+                                    <input class="form-check-input m-0 js-wheel-cat" type="checkbox" name="sources" value="@cat" id="cat_@cat" />
+                                    <span>@L.Category(cat)</span>
+                                </label>
                             </div>
                         }
                     </div>
 
-                    <button type="submit" class="btn btn-lg rounded-3 text-white fw-bold w-100 py-3 shadow-sm" style="background-color: #ff6b8b; border: none;">
-                        🎡 Крутить колесо
+                    <button type="submit" class="btn-fd-primary btn-fd-lg w-100">
+                        <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v18"/><path d="M3 12h18"/><path d="m5.6 5.6 12.8 12.8"/><path d="m18.4 5.6-12.8 12.8"/></svg>
+                        <span>@L["Wheel.SpinSubmit"]</span>
                     </button>
                 </form>
-
             </div>
-
         </div>
     </div>
 </div>
 
-<style>
-    /* Плавный эффект при наведении на брендированную кнопку */
-    button[type="submit"]:hover {
-        background-color: #ff5277 !important;
-        transform: translateY(-2px);
-        box-shadow: 0 .5rem 1rem rgba(0,0,0,.15) !important;
-    }
-    /* Кастомизация галочки чекбокса под розовый цвет */
-    .form-check-input:checked {
-        background-color: #ff6b8b;
-        border-color: #ff6b8b;
-    }
-</style>
+@section Scripts {
+    <script>
+        (function () {
+            var boxes = document.querySelectorAll('.js-wheel-cat');
+            var selectAll = document.getElementById('wheelSelectAll');
+            var clearAll = document.getElementById('wheelClearAll');
+
+            if (selectAll) {
+                selectAll.addEventListener('click', function () {
+                    boxes.forEach(function (b) { b.checked = true; });
+                });
+            }
+            if (clearAll) {
+                clearAll.addEventListener('click', function () {
+                    boxes.forEach(function (b) { b.checked = false; });
+                });
+            }
+        })();
+    </script>
+}

@@ -1,54 +1,54 @@
 @page
 @model EmailModel
 @{
-    ViewData["Title"] = "Личные данные";
+    ViewData["Title"] = L["Manage.NavPersonal"];
     ViewData["ActivePage"] = ManageNavPages.Email;
 }
 
-<h4 class="fw-bold mb-4">Личные данные</h4>
+<h2 class="h4 fw-bold mb-4" style="font-family: var(--font-sans);">@L["Manage.NavPersonal"]</h2>
 <partial name="_StatusMessage" for="StatusMessage" />
 
 <form id="email-form" method="post">
-    <div asp-validation-summary="All" class="text-danger mb-3" role="alert"></div>
+    <div asp-validation-summary="All" class="text-danger small mb-3" role="alert"></div>
 
-    <div class="mb-3">
-        <label class="form-label text-muted small fw-bold">Текущая почта</label>
-        <!-- Используем CurrentEmail для заблокированного поля -->
-        <input asp-for="CurrentEmail" class="form-control rounded-3 py-2" disabled />
+    <div class="row g-3">
+        <div class="col-md-6">
+            <label class="form-label-caps">@L["Manage.CurrentEmail"]</label>
+            <input asp-for="CurrentEmail" class="form-control" disabled />
+        </div>
+
+        <div class="col-md-6">
+            <label asp-for="Input.NewEmail" class="form-label-caps">@L["Manage.NewEmail"]</label>
+            <input asp-for="Input.NewEmail" class="form-control" autocomplete="email" placeholder="@L["Manage.NewEmailPlaceholder"]" />
+            <span asp-validation-for="Input.NewEmail" class="text-danger small"></span>
+        </div>
+
+        <div class="col-md-6">
+            <label asp-for="Input.Name" class="form-label-caps">@L["Manage.FirstName"]</label>
+            <input asp-for="Input.Name" class="form-control" />
+        </div>
+
+        <div class="col-md-6">
+            <label asp-for="Input.Surname" class="form-label-caps">@L["Manage.LastName"]</label>
+            <input asp-for="Input.Surname" class="form-control" />
+        </div>
+
+        <div class="col-md-6">
+            <label asp-for="Input.DateOfBirth" class="form-label-caps">@L["Manage.DateOfBirth"]</label>
+            <input asp-for="Input.DateOfBirth" type="date" class="form-control" />
+        </div>
+
+        <div class="col-md-6">
+            <label asp-for="Input.PhoneNumber" class="form-label-caps">
+                @L["Manage.Phone"] <span class="fw-normal text-lowercase">(@L["Manage.Optional"])</span>
+            </label>
+            <input asp-for="Input.PhoneNumber" class="form-control" placeholder="+48 000 000 000" />
+            <span asp-validation-for="Input.PhoneNumber" class="text-danger small"></span>
+        </div>
     </div>
 
-    <div class="mb-3">
-        <label asp-for="Input.NewEmail" class="form-label text-muted small fw-bold">Новая почта</label>
-        <input asp-for="Input.NewEmail" class="form-control rounded-3 py-2" autocomplete="email" placeholder="Введите новый email" />
-        <span asp-validation-for="Input.NewEmail" class="text-danger small"></span>
-    </div>
-
-    <div class="mb-3">
-        <label asp-for="Input.Name" class="form-label text-muted small fw-bold">Имя</label>
-        <input asp-for="Input.Name" class="form-control rounded-3 py-2" placeholder="Иван" />
-    </div>
-
-    <div class="mb-3">
-        <label asp-for="Input.Surname" class="form-label text-muted small fw-bold">Фамилия</label>
-        <input asp-for="Input.Surname" class="form-control rounded-3 py-2" placeholder="Иванов" />
-    </div>
-
-    <div class="mb-3">
-        <label asp-for="Input.DateOfBirth" class="form-label text-muted small fw-bold">Дата рождения</label>
-        <input asp-for="Input.DateOfBirth" type="date" class="form-control rounded-3 py-2" />
-    </div>
-
-    <div class="mb-4">
-        <label asp-for="Input.PhoneNumber" class="form-label text-muted small fw-bold">
-            Номер телефона <span class="fw-normal text-secondary">(необязательно)</span>
-        </label>
-        <input asp-for="Input.PhoneNumber" class="form-control rounded-3 py-2" placeholder="+48 000 000 000" />
-        <span asp-validation-for="Input.PhoneNumber" class="text-danger small"></span>
-    </div>
-
-    <button id="change-email-button" type="submit"
-            class="w-100 btn btn-lg mt-4 shadow-sm text-white rounded-3" style="background-color: #ff6b8b; border: none;">
-        Сохранить изменения
+    <button id="change-email-button" type="submit" class="btn-fd-primary btn-fd-lg w-100 mt-4">
+        @L["Manage.SaveChanges"]
     </button>
 </form>
 
