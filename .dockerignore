@@ -1,0 +1,13 @@
+bin/
+obj/
+.git/
+.gitignore
+.vs/
+.env
+*.db
+*.db-shm
+*.db-wal
+*.patch
+appsettings.Development.json
+deploy/
+DEPLOY_ORACLE.md
